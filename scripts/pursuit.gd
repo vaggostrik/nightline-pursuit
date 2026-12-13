@@ -219,8 +219,9 @@ func _update_police(delta: float, player_total: float) -> void:
 	else:
 		bust_timer = maxf(bust_timer - delta * 1.5, 0.0)
 
-	var closeness := clampf(1.0 - (gap - BUST_RANGE) / 120.0, 0.0, 1.0)
-	_sound.set_siren(closeness)
+	var closeness := clampf(1.0 - (gap - BUST_RANGE) / 70.0, 0.0, 1.0)
+	# The siren is audible from further away than the screen flash shows.
+	_sound.set_siren(clampf(1.0 - (gap - BUST_RANGE) / 140.0, 0.0, 1.0))
 	_animate_sirens(closeness)
 
 
@@ -271,8 +272,8 @@ func _animate_sirens(closeness: float) -> void:
 	if glow != null:
 		glow.light_color = COLOR_RED if red_on else COLOR_BLUE
 		glow.light_energy = 0.9
-	_edge_red.modulate.a = (closeness * 0.95) if red_on else closeness * 0.12
-	_edge_blue.modulate.a = closeness * 0.12 if red_on else (closeness * 0.95)
+	_edge_red.modulate.a = (closeness * 0.8) if red_on else closeness * 0.08
+	_edge_blue.modulate.a = closeness * 0.08 if red_on else (closeness * 0.8)
 
 
 # ---------------------------------------------------------------------- HUD

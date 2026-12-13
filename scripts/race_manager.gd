@@ -119,6 +119,7 @@ var music_enabled: bool = true
 var pursuit_enabled: bool = true
 var pursuit: Pursuit
 var speed_fx: SpeedFx
+var race_hud: RaceHud
 var _pursuit_buttons: Array[Button] = []
 var _busted: bool = false
 var _finish_title_label: Label
@@ -199,7 +200,12 @@ func _ready() -> void:
 	add_child(speed_fx)
 	speed_fx.process_mode = Node.PROCESS_MODE_PAUSABLE
 	speed_fx.setup(player)
-	_polish_hud()
+	_hide_legacy_hud()
+	var hud_layer := get_node_or_null("../HUD") as CanvasLayer
+	if hud_layer != null:
+		race_hud = RaceHud.new()
+		hud_layer.add_child(race_hud)
+		race_hud.setup(self, player, track, pursuit)
 	player.reset_for_race()
 	player.set_race_control(false)
 	_on_theme_changed(theme_manager.active_theme_id, theme_manager.get_theme_name())
@@ -430,6 +436,8 @@ func _start_countdown() -> void:
 		return
 	_countdown_running = true
 	_busted = false
+	if race_hud != null:
+		race_hud.rebuild_map()
 	if pursuit != null:
 		pursuit.stop()
 	if music != null:
@@ -792,16 +800,49 @@ func _apply_quality() -> void:
 	_update_cinematic_overlay()
 
 
+func _player_total_distance() -> float:
+	return float(current_lap - 1) * COURSE_LENGTH + minf(player_distance, COURSE_LENGTH)
+
+
+func _rival_total_distance(rival: Dictionary) -> float:
+	return minf(
+		elapsed_time * COURSE_LENGTH / float(rival["finish_time"]),
+		float(total_laps) * COURSE_LENGTH
+	)
+
+
 func _calculate_rank() -> int:
+	# Compare whole-race distances; comparing a per-lap distance with the
+	# rivals' total used to drop the player's position from lap 2 onwards.
 	var rank := 1
+	var player_total := _player_total_distance()
 	for rival in _rivals:
-		var rival_distance := minf(
-			elapsed_time * COURSE_LENGTH / float(rival["finish_time"]),
-			COURSE_LENGTH
-		)
-		if rival_distance > player_distance:
+		if _rival_total_distance(rival) > player_total:
 			rank += 1
 	return rank
+
+
+## Live standings for the HUD, best first. Each entry: name, total, player.
+func get_standings() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = [
+		{"name": "YOU", "total": _player_total_distance(), "player": true}
+	]
+	for rival in _rivals:
+		entries.append({
+			"name": str(rival["name"]).to_upper(),
+			"total": _rival_total_distance(rival),
+			"player": false
+		})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if is_equal_approx(float(a["total"]), float(b["total"])):
+			return bool(a["player"]) and not bool(b["player"])
+		return float(a["total"]) > float(b["total"])
+	)
+	return entries
+
+
+func get_drift_seconds_left() -> int:
+	return maxi(0, ceili(DRIFT_SESSION_SECONDS - elapsed_time))
 
 
 func _update_hud() -> void:
@@ -899,37 +940,19 @@ func _format_time(time_seconds: float) -> String:
 
 # ---------------------------------------------------------------- UI building
 
-func _polish_hud() -> void:
-	## Light restyle of the in-race HUD so it matches the menus: a gold accent
-	## strip on the speed panel and a rounded cyan nitro bar.
+func _hide_legacy_hud() -> void:
+	## RaceHud replaces the old label stack. The nodes stay in main.tscn
+	## because PlayerCar and this script still write to them, but they are hidden.
 	var hud := get_node_or_null("../HUD") as CanvasLayer
 	if hud == null:
 		return
-	var speed_panel := hud.get_node_or_null("SpeedPanel") as ColorRect
-	if speed_panel != null:
-		speed_panel.color = Color(0.02, 0.032, 0.062, 0.78)
-		var accent := ColorRect.new()
-		accent.name = "AccentStrip"
-		accent.color = ACCENT_GOLD
-		accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-		accent.offset_right = 4.0
-		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		speed_panel.add_child(accent)
-	var nitro_bar := hud.get_node_or_null("NitroBar") as ProgressBar
-	if nitro_bar != null:
-		var back := StyleBoxFlat.new()
-		back.bg_color = Color(1, 1, 1, 0.1)
-		back.set_corner_radius_all(6)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = ACCENT_CYAN
-		fill.set_corner_radius_all(6)
-		nitro_bar.add_theme_stylebox_override("background", back)
-		nitro_bar.add_theme_stylebox_override("fill", fill)
-	var speed_label := hud.get_node_or_null("SpeedLabel") as Label
-	if speed_label != null:
-		speed_label.add_theme_font_size_override("font_size", 28)
-		speed_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-		speed_label.add_theme_constant_override("outline_size", 4)
+	for node_name in [
+		"SpeedPanel", "SpeedLabel", "TimerLabel", "DistanceLabel", "RivalsLabel",
+		"RankLabel", "NitroTitle", "NitroBar", "TrackLabel"
+	]:
+		var item := hud.get_node_or_null(node_name) as CanvasItem
+		if item != null:
+			item.visible = false
 
 
 func _build_ui() -> void:

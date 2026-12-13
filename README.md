@@ -30,8 +30,12 @@ class hardware).
 - **Procedural audio**: engine, tire, countdown and turbo sounds are
   synthesized at runtime; the soundtrack streams `music/menu.ogg` and
   `music/race.ogg` with a volume slider in SETTINGS.
+- **Race HUD**: round speedometer with rev arc, gear and nitro ring, live
+  standings with gaps, lap/time panel and a course minimap that also tracks
+  the rivals and the police cruiser. Drift Arena swaps the standings and map
+  for a drift score panel.
 - **Speed feel**: radial speed streaks that grow with speed and nitro (gated by
-  the GRAPHICS switch) and a restyled in-race HUD.
+  the GRAPHICS switch) and a warm golden-hour haze on Sunset Coast.
 - **Menu-only cinematic pass**: a baked-once reflection probe so the car paint
   catches the neon, film grain + vignette shader and teal depth fog — all gated
   behind the in-game GRAPHICS switch and disabled during gameplay.

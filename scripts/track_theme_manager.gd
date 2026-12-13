@@ -72,6 +72,14 @@ func apply_theme(theme_id: int, notify: bool = true) -> void:
 			sky_material.ground_horizon_color = Color(0.95, 0.56, 0.34)
 			environment.ambient_light_color = Color(0.72, 0.62, 0.62)
 			environment.ambient_light_energy = 0.72
+			# Warm golden-hour haze: a depth cue plus a punchier grade (no glow
+			# or extra lights, so the cost stays at the existing fog pass).
+			environment.fog_enabled = true
+			environment.fog_light_color = Color(1.0, 0.6, 0.42)
+			environment.fog_density = 0.0016
+			environment.fog_sky_affect = 0.25
+			environment.adjustment_saturation = 1.2
+			environment.adjustment_contrast = 1.12
 			sun.light_color = Color(1.0, 0.72, 0.43)
 			sun.light_energy = 1.35
 			sun.rotation_degrees = Vector3(-12.0, -25.0, 0.0)
