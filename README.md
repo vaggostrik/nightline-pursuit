@@ -6,7 +6,7 @@ class hardware).
 
 ## Features
 
-- **3 km point-to-point night time trial** against two timed rivals with live
+- **1 km point-to-point night time trial** against two timed rivals with live
   split/rank updates.
 - **Three stages**: Sunset Coast, Midnight Neon (default, NFS Underground-style
   wet streets, neon ribbons and underglow) and Mountain Rally.
