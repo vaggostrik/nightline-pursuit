@@ -27,6 +27,9 @@ var _gear_blip_hz: float = 1500.0
 var _rng := RandomNumberGenerator.new()
 var engine_profile: String = "inline4"
 var _motor_phase: float = 0.0
+var siren_level: float = 0.0
+var _siren_lfo: float = 0.0
+var _siren_phase: float = 0.0
 
 const GEAR_LIMITS: Array[float] = [22.0, 45.0, 75.0, 110.0, 150.0, 200.0]
 
@@ -105,6 +108,23 @@ func set_master_volume(percent: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(normalized, 0.001)))
 
 
+func set_siren(level: float) -> void:
+	## Police pursuit siren, 0 (silent) to 1 (right behind the player).
+	siren_level = clampf(level, 0.0, 1.0)
+
+
+func _siren_sample() -> float:
+	if siren_level <= 0.01:
+		return 0.0
+	# Slow two-tone wail: the pitch sweeps up and down like a classic cruiser.
+	_siren_lfo = fposmod(_siren_lfo + 0.42 / SAMPLE_RATE, 1.0)
+	var triangle := absf(_siren_lfo * 2.0 - 1.0)
+	var hz := lerpf(640.0, 1280.0, triangle)
+	_siren_phase = fposmod(_siren_phase + hz / SAMPLE_RATE, 1.0)
+	var tone := sin(_siren_phase * TAU) + sin(_siren_phase * TAU * 2.0) * 0.25
+	return tone * 0.045 * siren_level
+
+
 func play_turbo() -> void:
 	_turbo_frames_left = int(SAMPLE_RATE * 0.8)
 	_turbo_phase = 0.0
@@ -133,7 +153,7 @@ func _process(_delta: float) -> void:
 	for _frame in range(frames_available):
 		var preset: Dictionary = ENGINE_PRESETS[engine_profile]
 		if preset["ev"]:
-			var ev_sample := _electric_sample()
+			var ev_sample := clampf(_electric_sample() + _siren_sample(), -0.82, 0.82)
 			playback.push_frame(Vector2(ev_sample, ev_sample))
 			continue
 		var engine_hz := clampf(
@@ -192,5 +212,6 @@ func _process(_delta: float) -> void:
 			_beep_phase = fposmod(_beep_phase + _beep_frequency / SAMPLE_RATE, 1.0)
 			_beep_frames_left -= 1
 
+		sample += _siren_sample()
 		sample = clampf(sample, -0.82, 0.82)
 		playback.push_frame(Vector2(sample, sample))

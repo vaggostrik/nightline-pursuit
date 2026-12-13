@@ -6,7 +6,7 @@ class hardware).
 
 ## Features
 
-- **1 km point-to-point night time trial** against two timed rivals with live
+- **1 km night time trial (1/3/5 laps)** against two timed rivals with live
   split/rank updates.
 - **Three stages**: Sunset Coast, Midnight Neon (default, NFS Underground-style
   wet streets, neon ribbons and underglow) and Mountain Rally.
@@ -17,11 +17,21 @@ class hardware).
   (Rookie → Street Racer → Apex Chaser → Night King), car unlocks, pre-race
   mission briefings and post-race reward breakdowns. Progress is stored in
   `user://savegame.cfg`, separately from best times (`user://records.cfg`).
+- **Police pursuit (Heat system)**: a cruiser joins the race and chases you.
+  Heat climbs every 18 s (★ → ★★★★★) and the cruiser gets faster with it; it
+  rubber-bands on your speed, so crashes, wall scrapes and slow corners let it
+  close in. Stay on its bumper-range for 1.6 s and the run ends with **BUSTED**.
+  Finish with the police behind you for an **ESCAPE bonus** (more RP the higher
+  the heat you survived). Siren audio, red/blue screen-edge flashes and a gap
+  meter warn you as it closes. Toggle it with **POLICE: ON/OFF** on the stage
+  screen; the plain time trial is still there with it off.
 - **Drift scoring** with a combo multiplier, plus the optional imported Drift
   Arena practice mode.
 - **Procedural audio**: engine, tire, countdown and turbo sounds are
   synthesized at runtime; the soundtrack streams `music/menu.ogg` and
   `music/race.ogg` with a volume slider in SETTINGS.
+- **Speed feel**: radial speed streaks that grow with speed and nitro (gated by
+  the GRAPHICS switch) and a restyled in-race HUD.
 - **Menu-only cinematic pass**: a baked-once reflection probe so the car paint
   catches the neon, film grain + vignette shader and teal depth fog — all gated
   behind the in-game GRAPHICS switch and disabled during gameplay.
