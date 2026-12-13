@@ -22,6 +22,7 @@ const BRIEFING_SECONDS: float = 3.0
 const ACCENT_GOLD := Color(1.0, 0.77, 0.34)
 const ACCENT_CYAN := Color(0.35, 0.82, 1.0)
 const ACCENT_RED := Color(1.0, 0.42, 0.36)
+const BUSTED_RED := Color(1.0, 0.3, 0.28)
 
 const STATE_TITLE := 0
 const STATE_GARAGE := 1
@@ -115,6 +116,14 @@ var _music_volume_slider: HSlider
 var _fullscreen_toggle: CheckButton
 var _music_toggle: CheckButton
 var music_enabled: bool = true
+var pursuit_enabled: bool = true
+var pursuit: Pursuit
+var speed_fx: SpeedFx
+var _pursuit_buttons: Array[Button] = []
+var _busted: bool = false
+var _finish_title_label: Label
+var _finish_pursuit_rp_label: Label
+var _reward_pursuit_rp: int = 0
 var music_volume: float = 70.0
 var music: MusicPlayer
 
@@ -151,6 +160,7 @@ func _ready() -> void:
 	fullscreen = bool(_records.get_value("video", "fullscreen", false))
 	music_enabled = bool(_records.get_value("audio", "music", true))
 	sport_kit = bool(_records.get_value("garage", "sport_kit", false))
+	pursuit_enabled = bool(_records.get_value("race", "pursuit", true))
 	total_laps = int(_records.get_value("race", "laps", 3))
 	if not LAP_OPTIONS.has(total_laps):
 		total_laps = 3
@@ -179,6 +189,17 @@ func _ready() -> void:
 			"finish_time": RIVAL_FINISH_TIMES[index],
 			"name": rival_names[index]
 		})
+	pursuit = Pursuit.new()
+	pursuit.name = "Pursuit"
+	pursuit.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(pursuit)
+	pursuit.setup(self, player, track, sound_manager)
+	pursuit.busted.connect(_on_busted)
+	speed_fx = SpeedFx.new()
+	add_child(speed_fx)
+	speed_fx.process_mode = Node.PROCESS_MODE_PAUSABLE
+	speed_fx.setup(player)
+	_polish_hud()
 	player.reset_for_race()
 	player.set_race_control(false)
 	_on_theme_changed(theme_manager.active_theme_id, theme_manager.get_theme_name())
@@ -274,6 +295,8 @@ func _update_drift_score(delta: float) -> void:
 
 func _set_state(state: int) -> void:
 	_menu_state = clampi(state, STATE_TITLE, STATE_TRACK)
+	if pursuit != null:
+		pursuit.stop()
 	if music != null:
 		music.play_menu()
 	_menu_panel.visible = true
@@ -367,6 +390,8 @@ func _show_briefing() -> void:
 		if index > 0:
 			rival_line += "   /   "
 		rival_line += _rival_display_name(index)
+	if pursuit_enabled and not _drift_mode:
+		rival_line += "\nPOLICE PURSUIT  ·  HEAT RISES EVERY 18 s  ·  DON'T GET CAUGHT"
 	_briefing_rivals_label.text = rival_line
 	_briefing_panel.visible = true
 	_overlay_layer.visible = true
@@ -404,6 +429,9 @@ func _start_countdown() -> void:
 	if _countdown_running or _race_started:
 		return
 	_countdown_running = true
+	_busted = false
+	if pursuit != null:
+		pursuit.stop()
 	if music != null:
 		music.play_race()
 	if _cinematic_layer != null:
@@ -448,11 +476,23 @@ func _start_countdown() -> void:
 	_race_started = true
 	_countdown_running = false
 	player.set_race_control(true)
+	if pursuit_enabled and not _drift_mode:
+		pursuit.start()
 
 
-func _finish_race() -> void:
+func _on_busted() -> void:
+	if _race_started and not _race_finished:
+		_finish_race(true)
+
+
+func _finish_race(was_busted: bool = false) -> void:
+	_busted = was_busted
 	_race_finished = true
 	_race_started = false
+	var escaped_heat := 1
+	if pursuit != null:
+		escaped_heat = pursuit.peak_heat
+		pursuit.stop()
 	player.stop_after_finish()
 	_set_paused(false)
 	var final_rank := _calculate_rank()
@@ -463,6 +503,11 @@ func _finish_race() -> void:
 		_finish_time_label.text = "DRIFT SCORE   %06d" % roundi(_drift_score)
 		_finish_rank_label.text = "SESSION TIME   " + _format_time(elapsed_time)
 		_finish_record_label.text = ""
+	elif _busted:
+		var covered := float(current_lap - 1) * COURSE_LENGTH + minf(player_distance, COURSE_LENGTH)
+		_finish_time_label.text = "CAUGHT AT   " + _format_time(elapsed_time)
+		_finish_rank_label.text = "DISTANCE   %d m  ·  HEAT %d" % [roundi(covered), escaped_heat]
+		_finish_record_label.text = "The police shut you down. Stay ahead and use your nitro."
 	else:
 		var previous_best := _get_best_time()
 		_new_record = previous_best < 0.0 or elapsed_time < previous_best
@@ -473,6 +518,12 @@ func _finish_race() -> void:
 			_finish_record_label.text = "BEST  ·  " + _format_time(previous_best)
 		_finish_time_label.text = "FINAL TIME   " + _format_time(elapsed_time)
 		_finish_rank_label.text = "POSITION   " + _ordinal(final_rank)
+	if _busted:
+		_finish_title_label.text = "BUSTED!"
+		_finish_title_label.add_theme_color_override("font_color", BUSTED_RED)
+	else:
+		_finish_title_label.text = "ESCAPED!  STAGE COMPLETE" if (pursuit_enabled and not _drift_mode) else "STAGE COMPLETE"
+		_finish_title_label.add_theme_color_override("font_color", ACCENT_GOLD)
 	_award_race_rewards(final_rank)
 	_finish_panel.visible = true
 	_refresh_selection()
@@ -482,17 +533,26 @@ func _finish_race() -> void:
 func _award_race_rewards(final_rank: int) -> void:
 	var rank_before := Progression.rank_name(respect_points)
 	_reward_position_rp = 0
+	_reward_pursuit_rp = 0
+	_finish_pursuit_rp_label.visible = false
 	_reward_drift_rp = clampi(roundi(_drift_score * DRIFT_RP_RATE), 0, DRIFT_RP_CAP)
 	if _drift_mode:
 		_finish_position_rp_label.text = "DRIFT BONUS   +%d RP" % _reward_drift_rp
 		_finish_drift_rp_label.text = "SESSION TIME   " + _format_time(elapsed_time)
+	elif _busted:
+		_finish_position_rp_label.text = "BUSTED   +0 RP"
+		_finish_drift_rp_label.text = "DRIFT BONUS   +%d RP" % _reward_drift_rp
 	else:
 		_reward_position_rp = int(RP_BY_POSITION.get(final_rank, 50))
 		if final_rank == 1:
 			wins += 1
 		_finish_position_rp_label.text = "%s PLACE   +%d RP" % [_ordinal(final_rank).to_upper(), _reward_position_rp]
 		_finish_drift_rp_label.text = "DRIFT BONUS   +%d RP" % _reward_drift_rp
-	_reward_total_rp = _reward_position_rp + _reward_drift_rp
+		if pursuit_enabled:
+			_reward_pursuit_rp = pursuit.escape_bonus_rp()
+			_finish_pursuit_rp_label.text = "ESCAPE BONUS  ·  HEAT %d   +%d RP" % [pursuit.peak_heat, _reward_pursuit_rp]
+			_finish_pursuit_rp_label.visible = true
+	_reward_total_rp = _reward_position_rp + _reward_drift_rp + _reward_pursuit_rp
 	respect_points += _reward_total_rp
 	Progression.save_profile(respect_points, wins)
 	_finish_total_rp_label.text = "TOTAL   +%d RP" % _reward_total_rp
@@ -582,6 +642,13 @@ func _complete_lap() -> void:
 
 func _select_theme(theme_id: int) -> void:
 	theme_manager.apply_theme(theme_id)
+	_refresh_selection()
+
+
+func _toggle_pursuit() -> void:
+	pursuit_enabled = not pursuit_enabled
+	_records.set_value("race", "pursuit", pursuit_enabled)
+	_records.save(RECORDS_PATH)
 	_refresh_selection()
 
 
@@ -719,6 +786,8 @@ func _apply_quality() -> void:
 	if weather != null:
 		weather.set_rain(quality_mode and is_night and not _drift_mode and not _race_started)
 	track.set_real_reflections(false)
+	if speed_fx != null:
+		speed_fx.enabled = quality_mode
 	get_tree().root.scaling_3d_scale = 1.0
 	_update_cinematic_overlay()
 
@@ -793,6 +862,10 @@ func _refresh_selection() -> void:
 		_apply_button_style(_kit_buttons[index], ACCENT_GOLD, (index == 1) == sport_kit)
 	for index in range(_lap_buttons.size()):
 		_apply_button_style(_lap_buttons[index], ACCENT_CYAN, LAP_OPTIONS[index] == total_laps)
+	for button in _pursuit_buttons:
+		_apply_button_style(button, ACCENT_RED, pursuit_enabled and not _drift_mode)
+		button.text = "POLICE: " + ("ON" if pursuit_enabled else "OFF")
+		button.disabled = _drift_mode
 	if _car_name_label != null:
 		_car_name_label.text = VehicleVisual.get_model_name(selected_car_id)
 	var unlocked := _car_unlocked(selected_car_id)
@@ -825,6 +898,39 @@ func _format_time(time_seconds: float) -> String:
 
 
 # ---------------------------------------------------------------- UI building
+
+func _polish_hud() -> void:
+	## Light restyle of the in-race HUD so it matches the menus: a gold accent
+	## strip on the speed panel and a rounded cyan nitro bar.
+	var hud := get_node_or_null("../HUD") as CanvasLayer
+	if hud == null:
+		return
+	var speed_panel := hud.get_node_or_null("SpeedPanel") as ColorRect
+	if speed_panel != null:
+		speed_panel.color = Color(0.02, 0.032, 0.062, 0.78)
+		var accent := ColorRect.new()
+		accent.name = "AccentStrip"
+		accent.color = ACCENT_GOLD
+		accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		accent.offset_right = 4.0
+		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		speed_panel.add_child(accent)
+	var nitro_bar := hud.get_node_or_null("NitroBar") as ProgressBar
+	if nitro_bar != null:
+		var back := StyleBoxFlat.new()
+		back.bg_color = Color(1, 1, 1, 0.1)
+		back.set_corner_radius_all(6)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = ACCENT_CYAN
+		fill.set_corner_radius_all(6)
+		nitro_bar.add_theme_stylebox_override("background", back)
+		nitro_bar.add_theme_stylebox_override("fill", fill)
+	var speed_label := hud.get_node_or_null("SpeedLabel") as Label
+	if speed_label != null:
+		speed_label.add_theme_font_size_override("font_size", 28)
+		speed_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		speed_label.add_theme_constant_override("outline_size", 4)
+
 
 func _build_ui() -> void:
 	_overlay_layer = CanvasLayer.new()
@@ -1234,8 +1340,8 @@ func _build_track_state() -> void:
 	lap_row.anchor_right = 0.5
 	lap_row.anchor_top = 0.5
 	lap_row.anchor_bottom = 0.5
-	lap_row.offset_left = -240.0
-	lap_row.offset_right = 240.0
+	lap_row.offset_left = -330.0
+	lap_row.offset_right = 330.0
 	lap_row.offset_top = 136.0
 	lap_row.offset_bottom = 176.0
 	lap_row.add_theme_constant_override("separation", 8)
@@ -1246,6 +1352,12 @@ func _build_track_state() -> void:
 		lap_button.pressed.connect(_select_laps.bind(lap_option))
 		lap_row.add_child(lap_button)
 		_lap_buttons.append(lap_button)
+	var pursuit_button := _make_menu_button("POLICE: ON", ACCENT_RED, 38)
+	pursuit_button.add_theme_font_size_override("font_size", 13)
+	pursuit_button.tooltip_text = "Police pursuit: a cruiser chases you and the heat rises. Get caught and the race is over."
+	pursuit_button.pressed.connect(_toggle_pursuit)
+	lap_row.add_child(pursuit_button)
+	_pursuit_buttons.append(pursuit_button)
 
 	_best_label = _make_overlay_label("BEST  ·  --:--.-", 17, Color(0.72, 0.9, 0.74))
 	var best_label_y := 186.0
@@ -1301,7 +1413,7 @@ func _build_profile_bar() -> void:
 
 
 func _build_briefing_panel() -> void:
-	_briefing_panel = _make_center_panel("BriefingPanel", Vector2(690, 200), 0.82)
+	_briefing_panel = _make_center_panel("BriefingPanel", Vector2(690, 220), 0.82)
 	_briefing_panel.visible = false
 	_ui_root.add_child(_briefing_panel)
 
@@ -1423,14 +1535,15 @@ func _build_settings_popup() -> void:
 
 
 func _build_finish_panel() -> void:
-	_finish_panel = _make_center_panel("FinishScreen", Vector2(620, 430))
+	_finish_panel = _make_center_panel("FinishScreen", Vector2(620, 470))
 	_finish_panel.visible = false
 	_ui_root.add_child(_finish_panel)
 
 	var contents := VBoxContainer.new()
 	contents.add_theme_constant_override("separation", 10)
 	_finish_panel.add_child(contents)
-	contents.add_child(_make_overlay_label("STAGE COMPLETE", 32, ACCENT_GOLD))
+	_finish_title_label = _make_overlay_label("STAGE COMPLETE", 32, ACCENT_GOLD)
+	contents.add_child(_finish_title_label)
 	_finish_time_label = _make_overlay_label("FINAL TIME  00:00.0", 22, Color(0.93, 0.96, 1.0))
 	contents.add_child(_finish_time_label)
 	_finish_rank_label = _make_overlay_label("POSITION  1st", 20, ACCENT_CYAN)
@@ -1448,6 +1561,9 @@ func _build_finish_panel() -> void:
 	contents.add_child(_finish_position_rp_label)
 	_finish_drift_rp_label = _make_overlay_label("", 17, Color(0.93, 0.96, 1.0))
 	contents.add_child(_finish_drift_rp_label)
+	_finish_pursuit_rp_label = _make_overlay_label("", 17, ACCENT_RED)
+	_finish_pursuit_rp_label.visible = false
+	contents.add_child(_finish_pursuit_rp_label)
 	_finish_total_rp_label = _make_overlay_label("", 24, ACCENT_GOLD)
 	contents.add_child(_finish_total_rp_label)
 	_finish_rank_reward_label = _make_overlay_label("", 15, ACCENT_CYAN)
