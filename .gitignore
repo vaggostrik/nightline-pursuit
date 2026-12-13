@@ -1,0 +1,14 @@
+# Godot 4 generated cache
+.godot/
+
+# Development / verification screenshots
+screenshots/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editors
+.vscode/
+.idea/

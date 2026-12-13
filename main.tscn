@@ -1,0 +1,686 @@
+[gd_scene load_steps=46 format=3]
+
+[ext_resource type="Script" path="res://scripts/car.gd" id="1_car"]
+[ext_resource type="PackedScene" path="res://scenes/tree.tscn" id="2_tree"]
+[ext_resource type="Script" path="res://scripts/curved_track.gd" id="3_curve"]
+[ext_resource type="Script" path="res://scripts/race_manager.gd" id="4_race"]
+[ext_resource type="Script" path="res://scripts/track_theme_manager.gd" id="5_themes"]
+[ext_resource type="Script" path="res://scripts/sound_manager.gd" id="6_sound"]
+[ext_resource type="Script" path="res://scripts/drift_arena.gd" id="7_drift"]
+[ext_resource type="Script" path="res://scripts/weather.gd" id="8_weather"]
+[ext_resource type="Script" path="res://scripts/crowd.gd" id="9_crowd"]
+[ext_resource type="Script" path="res://scripts/music_player.gd" id="10_music"]
+
+[sub_resource type="BoxShape3D" id="RoadShape"]
+size = Vector3(14, 0.5, 180)
+
+[sub_resource type="BoxMesh" id="RoadMesh"]
+size = Vector3(14, 0.5, 180)
+
+[sub_resource type="StandardMaterial3D" id="RoadMaterial"]
+albedo_color = Color(0.19, 0.21, 0.23, 1)
+roughness = 1.0
+
+[sub_resource type="BoxShape3D" id="CarShape"]
+size = Vector3(1.8, 0.55, 3.8)
+
+[sub_resource type="BoxMesh" id="CarBodyMesh"]
+size = Vector3(1.8, 0.55, 3.8)
+
+[sub_resource type="StandardMaterial3D" id="CarPaint"]
+albedo_color = Color(0.85, 0.12, 0.06, 1)
+metallic = 0.18
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="CabinMesh"]
+size = Vector3(1.35, 0.55, 1.65)
+
+[sub_resource type="StandardMaterial3D" id="GlassMaterial"]
+albedo_color = Color(0.15, 0.28, 0.34, 1)
+metallic = 0.16
+roughness = 0.24
+
+[sub_resource type="CylinderMesh" id="WheelMesh"]
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.24
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="TireMaterial"]
+albedo_color = Color(0.06, 0.065, 0.07, 1)
+roughness = 1.0
+
+[sub_resource type="ProceduralSkyMaterial" id="BlueSkyMaterial"]
+sky_top_color = Color(0.12, 0.4, 0.76, 1)
+sky_horizon_color = Color(0.62, 0.82, 0.96, 1)
+ground_bottom_color = Color(0.2, 0.28, 0.34, 1)
+ground_horizon_color = Color(0.62, 0.82, 0.96, 1)
+
+[sub_resource type="Sky" id="BlueSky"]
+sky_material = SubResource("BlueSkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("BlueSky")
+ambient_light_source = 2
+ambient_light_color = Color(0.74, 0.82, 0.9, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="BoxMesh" id="GroundMesh"]
+size = Vector3(1800, 0.2, 3600)
+
+[sub_resource type="BoxShape3D" id="GroundCollisionShape"]
+size = Vector3(1800, 0.2, 3600)
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.18, 0.34, 0.2, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="EdgeLineMesh"]
+size = Vector3(0.12, 0.018, 180)
+
+[sub_resource type="StandardMaterial3D" id="EdgeLineMaterial"]
+albedo_color = Color(0.88, 0.88, 0.78, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="CenterDashMesh"]
+size = Vector3(0.14, 0.02, 4.2)
+
+[sub_resource type="StandardMaterial3D" id="CenterDashMaterial"]
+albedo_color = Color(1, 0.72, 0.16, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="SpoilerMesh"]
+size = Vector3(1.6, 0.12, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="SpoilerMaterial"]
+albedo_color = Color(0.07, 0.08, 0.09, 1)
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="LampMesh"]
+size = Vector3(0.34, 0.12, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="HeadlampMaterial"]
+albedo_color = Color(1, 0.88, 0.48, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="TailLampMaterial"]
+albedo_color = Color(0.9, 0.035, 0.025, 1)
+roughness = 0.4
+
+[sub_resource type="CylinderMesh" id="HillMesh"]
+top_radius = 0.0
+bottom_radius = 1.0
+height = 2.0
+radial_segments = 7
+
+[sub_resource type="StandardMaterial3D" id="HillMaterial"]
+albedo_color = Color(0.25, 0.4, 0.28, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="GatePostMesh"]
+size = Vector3(0.48, 4.2, 0.48)
+
+[sub_resource type="BoxMesh" id="GateBeamMesh"]
+size = Vector3(12.4, 0.42, 0.5)
+
+[sub_resource type="BoxMesh" id="GateSignMesh"]
+size = Vector3(4.2, 0.95, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="GateRedMaterial"]
+albedo_color = Color(0.78, 0.08, 0.055, 1)
+roughness = 0.75
+
+[sub_resource type="StandardMaterial3D" id="GateWhiteMaterial"]
+albedo_color = Color(0.9, 0.88, 0.78, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="HoodMesh"]
+size = Vector3(1.5, 0.18, 1.12)
+
+[sub_resource type="BoxMesh" id="BumperMesh"]
+size = Vector3(1.9, 0.18, 0.18)
+
+[sub_resource type="BoxMesh" id="GrilleMesh"]
+size = Vector3(0.72, 0.16, 0.055)
+
+[sub_resource type="BoxMesh" id="MirrorMesh"]
+size = Vector3(0.2, 0.14, 0.25)
+
+[sub_resource type="CylinderMesh" id="RimMesh"]
+top_radius = 0.22
+bottom_radius = 0.22
+height = 0.27
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="RimMaterial"]
+albedo_color = Color(0.62, 0.68, 0.72, 1)
+metallic = 0.72
+roughness = 0.28
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="CurvedTrackBuilder" type="Node3D" parent="."]
+script = ExtResource("3_curve")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("8_weather")
+
+[node name="Music" type="Node" parent="."]
+script = ExtResource("10_music")
+
+[node name="Crowd" type="Node3D" parent="."]
+script = ExtResource("9_crowd")
+
+
+[node name="DriftArena" type="Node3D" parent="."]
+script = ExtResource("7_drift")
+
+[node name="TrackThemeManager" type="Node" parent="."]
+script = ExtResource("5_themes")
+
+[node name="SoundManager" type="Node" parent="."]
+script = ExtResource("6_sound")
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+position = Vector3(0, -1.0, -1500)
+mesh = SubResource("GroundMesh")
+surface_material_override/0 = SubResource("GroundMaterial")
+
+[node name="GroundCollision" type="StaticBody3D" parent="."]
+position = Vector3(0, -1.0, -1500)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundCollision"]
+shape = SubResource("GroundCollisionShape")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, -0.5, 0)
+light_color = Color(1, 0.95, 0.84, 1)
+light_energy = 1.1
+shadow_enabled = false
+
+[node name="Road" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.25, 0)
+
+[node name="RoadMesh" type="MeshInstance3D" parent="Road"]
+mesh = SubResource("RoadMesh")
+surface_material_override/0 = SubResource("RoadMaterial")
+
+[node name="RoadCollision" type="CollisionShape3D" parent="Road"]
+shape = SubResource("RoadShape")
+
+[node name="LeftEdgeLine" type="MeshInstance3D" parent="."]
+position = Vector3(-6.55, 0.01, 0)
+mesh = SubResource("EdgeLineMesh")
+surface_material_override/0 = SubResource("EdgeLineMaterial")
+
+[node name="RightEdgeLine" type="MeshInstance3D" parent="."]
+position = Vector3(6.55, 0.01, 0)
+mesh = SubResource("EdgeLineMesh")
+surface_material_override/0 = SubResource("EdgeLineMaterial")
+
+[node name="GrandPrixGate" type="Node3D" parent="."]
+position = Vector3(0, 0, -50)
+
+[node name="LeftPost" type="MeshInstance3D" parent="GrandPrixGate"]
+position = Vector3(-5.8, 2.1, 0)
+mesh = SubResource("GatePostMesh")
+surface_material_override/0 = SubResource("GateWhiteMaterial")
+
+[node name="RightPost" type="MeshInstance3D" parent="GrandPrixGate"]
+position = Vector3(5.8, 2.1, 0)
+mesh = SubResource("GatePostMesh")
+surface_material_override/0 = SubResource("GateWhiteMaterial")
+
+[node name="TopBeam" type="MeshInstance3D" parent="GrandPrixGate"]
+position = Vector3(0, 4.1, 0)
+mesh = SubResource("GateBeamMesh")
+surface_material_override/0 = SubResource("GateRedMaterial")
+
+[node name="Sign" type="MeshInstance3D" parent="GrandPrixGate"]
+position = Vector3(0, 4.9, 0.03)
+mesh = SubResource("GateSignMesh")
+surface_material_override/0 = SubResource("GateWhiteMaterial")
+
+[node name="StartText" type="Label3D" parent="GrandPrixGate"]
+position = Vector3(0, 4.85, 0.22)
+pixel_size = 0.012
+font_size = 64
+outline_size = 8
+modulate = Color(0.65, 0.035, 0.025, 1)
+text = "START"
+
+[node name="Hill01" type="MeshInstance3D" parent="."]
+position = Vector3(-28, 4.2, -56)
+scale = Vector3(13, 5, 11)
+mesh = SubResource("HillMesh")
+surface_material_override/0 = SubResource("HillMaterial")
+
+[node name="Hill02" type="MeshInstance3D" parent="."]
+position = Vector3(31, 4.2, -68)
+scale = Vector3(15, 5, 13)
+mesh = SubResource("HillMesh")
+surface_material_override/0 = SubResource("HillMaterial")
+
+[node name="Hill03" type="MeshInstance3D" parent="."]
+position = Vector3(-34, 4.2, -20)
+scale = Vector3(11, 5, 10)
+mesh = SubResource("HillMesh")
+surface_material_override/0 = SubResource("HillMaterial")
+
+[node name="Hill04" type="MeshInstance3D" parent="."]
+position = Vector3(38, 4.2, -35)
+scale = Vector3(14, 5, 11)
+mesh = SubResource("HillMesh")
+surface_material_override/0 = SubResource("HillMaterial")
+
+[node name="Tree01" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-12, -0.9, -48)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="Tree02" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, -0.9, -44)
+
+[node name="Tree03" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-12, -0.9, -25)
+scale = Vector3(0.9, 1.1, 0.9)
+
+[node name="Tree04" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, -0.9, -20)
+scale = Vector3(1.15, 1.15, 1.15)
+
+[node name="Tree05" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-12, -0.9, 2)
+
+[node name="Tree06" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, -0.9, 5)
+scale = Vector3(1.25, 1.25, 1.25)
+
+[node name="Tree07" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-12, -0.9, 25)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="Tree08" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, -0.9, 28)
+
+[node name="Tree09" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-12, -0.9, 47)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="Tree10" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, -0.9, 50)
+scale = Vector3(0.95, 0.95, 0.95)
+
+[node name="CenterDash01" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -84)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash02" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -72)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash03" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -60)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash04" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -48)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash05" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -36)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash06" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -24)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash07" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -12)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash08" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 0)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash09" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 12)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash10" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 24)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash11" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 36)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash12" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 48)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash13" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 60)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash14" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 72)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="CenterDash15" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 84)
+mesh = SubResource("CenterDashMesh")
+surface_material_override/0 = SubResource("CenterDashMaterial")
+
+[node name="Vehicle" type="VehicleBody3D" parent="."]
+position = Vector3(0, 0.62, 10)
+mass = 1000.0
+script = ExtResource("1_car")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, 0.08, 0)
+mesh = SubResource("CarBodyMesh")
+surface_material_override/0 = SubResource("CarPaint")
+
+[node name="Cabin" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, 0.58, -0.12)
+mesh = SubResource("CabinMesh")
+surface_material_override/0 = SubResource("GlassMaterial")
+
+[node name="Hood" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, 0.34, -1.02)
+mesh = SubResource("HoodMesh")
+surface_material_override/0 = SubResource("CarPaint")
+
+[node name="FrontBumper" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, -0.12, -1.93)
+mesh = SubResource("BumperMesh")
+surface_material_override/0 = SubResource("SpoilerMaterial")
+
+[node name="RearBumper" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, -0.12, 1.93)
+mesh = SubResource("BumperMesh")
+surface_material_override/0 = SubResource("SpoilerMaterial")
+
+[node name="FrontGrille" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, 0.02, -2.0)
+mesh = SubResource("GrilleMesh")
+surface_material_override/0 = SubResource("SpoilerMaterial")
+
+[node name="LeftMirror" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(-0.94, 0.38, -0.68)
+mesh = SubResource("MirrorMesh")
+surface_material_override/0 = SubResource("CarPaint")
+
+[node name="RightMirror" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0.94, 0.38, -0.68)
+mesh = SubResource("MirrorMesh")
+surface_material_override/0 = SubResource("CarPaint")
+
+[node name="Spoiler" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0, 0.48, 1.68)
+mesh = SubResource("SpoilerMesh")
+surface_material_override/0 = SubResource("SpoilerMaterial")
+
+[node name="LeftHeadlamp" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(-0.56, 0.16, -1.94)
+mesh = SubResource("LampMesh")
+surface_material_override/0 = SubResource("HeadlampMaterial")
+
+[node name="RightHeadlamp" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0.56, 0.16, -1.94)
+mesh = SubResource("LampMesh")
+surface_material_override/0 = SubResource("HeadlampMaterial")
+
+[node name="LeftTailLamp" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(-0.56, 0.16, 1.94)
+mesh = SubResource("LampMesh")
+surface_material_override/0 = SubResource("TailLampMaterial")
+
+[node name="RightTailLamp" type="MeshInstance3D" parent="Vehicle"]
+position = Vector3(0.56, 0.16, 1.94)
+mesh = SubResource("LampMesh")
+surface_material_override/0 = SubResource("TailLampMaterial")
+
+[node name="LeftHeadlightSpot" type="SpotLight3D" parent="Vehicle"]
+position = Vector3(-0.56, 0.18, -1.88)
+light_color = Color(1, 0.88, 0.68, 1)
+light_energy = 2.2
+spot_range = 34.0
+spot_angle = 29.0
+shadow_enabled = false
+
+[node name="RightHeadlightSpot" type="SpotLight3D" parent="Vehicle"]
+position = Vector3(0.56, 0.18, -1.88)
+light_color = Color(1, 0.88, 0.68, 1)
+light_energy = 2.2
+spot_range = 34.0
+spot_angle = 29.0
+shadow_enabled = false
+
+[node name="LeftBrakeLight" type="OmniLight3D" parent="Vehicle"]
+position = Vector3(-0.56, 0.18, 1.98)
+visible = false
+light_color = Color(1, 0.025, 0.015, 1)
+light_energy = 2.4
+omni_range = 4.0
+shadow_enabled = false
+
+[node name="RightBrakeLight" type="OmniLight3D" parent="Vehicle"]
+position = Vector3(0.56, 0.18, 1.98)
+visible = false
+light_color = Color(1, 0.025, 0.015, 1)
+light_energy = 2.4
+omni_range = 4.0
+shadow_enabled = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Vehicle"]
+position = Vector3(0, 0.08, 0)
+shape = SubResource("CarShape")
+
+[node name="FrontLeftWheel" type="VehicleWheel3D" parent="Vehicle"]
+position = Vector3(-0.93, -0.22, -1.28)
+use_as_steering = true
+wheel_radius = 0.38
+wheel_rest_length = 0.12
+wheel_friction_slip = 1.5
+suspension_stiffness = 75.0
+damping_compression = 0.3
+damping_relaxation = 0.5
+
+[node name="WheelVisual" type="MeshInstance3D" parent="Vehicle/FrontLeftWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("WheelMesh")
+surface_material_override/0 = SubResource("TireMaterial")
+
+[node name="RimVisual" type="MeshInstance3D" parent="Vehicle/FrontLeftWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("RimMesh")
+surface_material_override/0 = SubResource("RimMaterial")
+
+[node name="FrontRightWheel" type="VehicleWheel3D" parent="Vehicle"]
+position = Vector3(0.93, -0.22, -1.28)
+use_as_steering = true
+wheel_radius = 0.38
+wheel_rest_length = 0.12
+wheel_friction_slip = 1.5
+suspension_stiffness = 75.0
+damping_compression = 0.3
+damping_relaxation = 0.5
+
+[node name="WheelVisual" type="MeshInstance3D" parent="Vehicle/FrontRightWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("WheelMesh")
+surface_material_override/0 = SubResource("TireMaterial")
+
+[node name="RimVisual" type="MeshInstance3D" parent="Vehicle/FrontRightWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("RimMesh")
+surface_material_override/0 = SubResource("RimMaterial")
+
+[node name="RearLeftWheel" type="VehicleWheel3D" parent="Vehicle"]
+position = Vector3(-0.93, -0.22, 1.28)
+use_as_traction = true
+wheel_radius = 0.38
+wheel_rest_length = 0.12
+wheel_friction_slip = 1.35
+suspension_stiffness = 75.0
+damping_compression = 0.3
+damping_relaxation = 0.5
+
+[node name="WheelVisual" type="MeshInstance3D" parent="Vehicle/RearLeftWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("WheelMesh")
+surface_material_override/0 = SubResource("TireMaterial")
+
+[node name="RimVisual" type="MeshInstance3D" parent="Vehicle/RearLeftWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("RimMesh")
+surface_material_override/0 = SubResource("RimMaterial")
+
+[node name="RearRightWheel" type="VehicleWheel3D" parent="Vehicle"]
+position = Vector3(0.93, -0.22, 1.28)
+use_as_traction = true
+wheel_radius = 0.38
+wheel_rest_length = 0.12
+wheel_friction_slip = 1.35
+suspension_stiffness = 75.0
+damping_compression = 0.3
+damping_relaxation = 0.5
+
+[node name="WheelVisual" type="MeshInstance3D" parent="Vehicle/RearRightWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("WheelMesh")
+surface_material_override/0 = SubResource("TireMaterial")
+
+[node name="RimVisual" type="MeshInstance3D" parent="Vehicle/RearRightWheel"]
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("RimMesh")
+surface_material_override/0 = SubResource("RimMaterial")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 5, 9)
+current = true
+fov = 70.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="SpeedPanel" type="ColorRect" parent="HUD"]
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 385.0
+offset_bottom = 232.0
+color = Color(0.025, 0.045, 0.075, 0.82)
+
+[node name="SpeedLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 18.0
+offset_right = 370.0
+offset_bottom = 49.0
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+text = "SPEED 0 km/h"
+
+[node name="TimerLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 52.0
+offset_right = 370.0
+offset_bottom = 78.0
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.84, 0.35, 1)
+text = "TIME 00:00.0"
+
+[node name="DistanceLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 82.0
+offset_right = 370.0
+offset_bottom = 105.0
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.9, 0.94, 1, 1)
+text = "DIST 0000 / 3000 m"
+
+[node name="RivalsLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 111.0
+offset_right = 370.0
+offset_bottom = 138.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.48, 0.88, 1, 1)
+text = "RIVALS GHOST A 00%  GHOST B 00%"
+
+[node name="RankLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 140.0
+offset_right = 350.0
+offset_bottom = 164.0
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(1, 0.82, 0.34, 1)
+text = "POSITION 1st"
+
+[node name="NitroTitle" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 177.0
+offset_right = 90.0
+offset_bottom = 198.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.26, 0.8, 1, 1)
+text = "NITRO"
+
+[node name="NitroBar" type="ProgressBar" parent="HUD"]
+offset_left = 94.0
+offset_top = 179.0
+offset_right = 365.0
+offset_bottom = 196.0
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="TrackLabel" type="Label" parent="HUD"]
+offset_left = 28.0
+offset_top = 203.0
+offset_right = 365.0
+offset_bottom = 225.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.84, 0.88, 0.96, 1)
+text = "[1] SUNSET COAST"
+
+[node name="ControlsBackground" type="ColorRect" parent="HUD"]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -42.0
+offset_bottom = 0.0
+color = Color(0.012, 0.016, 0.03, 0.75)
+mouse_filter = 2
+
+[node name="ControlsLabel" type="Label" parent="HUD"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = -36.0
+offset_right = 980.0
+offset_bottom = -12.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.92, 0.94, 1, 1)
+text = "1/2/3 STAGE  |  4 DRIFT  |  C CAMERA  |  SPACE DRIFT  |  SHIFT NITRO  |  L LIGHTS  |  R RECOVER"
+
+[node name="RaceManager" type="Node" parent="."]
+script = ExtResource("4_race")

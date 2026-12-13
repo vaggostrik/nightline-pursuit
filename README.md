@@ -1,0 +1,47 @@
+# Nightline Pursuit
+
+Arcade night racer built with **Godot 4** on the **GL Compatibility** renderer,
+tuned for a locked 60 FPS at 1280×720 on integrated GPUs (Intel HD Graphics 630
+class hardware).
+
+## Features
+
+- **3 km point-to-point night time trial** against two timed rivals with live
+  split/rank updates.
+- **Three stages**: Sunset Coast, Midnight Neon (default, NFS Underground-style
+  wet streets, neon ribbons and underglow) and Mountain Rally.
+- **Nine imported cars** with a per-model scale/orientation spec, procedural
+  paint tinting that respects two-tone liveries, and the stock wheels of each
+  GLB.
+- **The Midnight League** career layer: respect points, wins and driver ranks
+  (Rookie → Street Racer → Apex Chaser → Night King), car unlocks, pre-race
+  mission briefings and post-race reward breakdowns. Progress is stored in
+  `user://savegame.cfg`, separately from best times (`user://records.cfg`).
+- **Drift scoring** with a combo multiplier, plus the optional imported Drift
+  Arena practice mode.
+- **Procedural audio**: engine, tire, countdown and turbo sounds are
+  synthesized at runtime; the soundtrack streams `music/menu.ogg` and
+  `music/race.ogg` with a volume slider in SETTINGS.
+- **Menu-only cinematic pass**: a baked-once reflection probe so the car paint
+  catches the neon, film grain + vignette shader and teal depth fog — all gated
+  behind the in-game GRAPHICS switch and disabled during gameplay.
+
+## Controls
+
+`WASD` / arrows drive · `SPACE` drift · `SHIFT` nitro · `L` headlights ·
+`C` camera (chase / close / hood) · `R` recover · `ESC` pause
+
+Menu: `↑`/`↓` + `ENTER`, or mouse.
+
+## Running
+
+Open `project.godot` in **Godot 4.x** and press **F5**. The project targets the
+GL Compatibility renderer with a 60 FPS cap and a 1280×720 window; no additional
+dependencies are required.
+
+## Performance notes
+
+Designed for integrated GPUs: no SSAO, SSR, volumetric fog or dynamic shadows;
+low-poly meshes merged by material to cut draw calls; MultiMesh scenery;
+small runtime-generated textures; restrained glow on the neon stage only.
+SETTINGS → QUALITY/PERFORMANCE toggles glow, rain and the grain/vignette pass.

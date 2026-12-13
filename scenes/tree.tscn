@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="CylinderMesh" id="TrunkMesh"]
+top_radius = 0.14
+bottom_radius = 0.2
+height = 1.5
+radial_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="BarkMaterial"]
+albedo_color = Color(0.28, 0.16, 0.09, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="LowerCanopyMesh"]
+top_radius = 0.0
+bottom_radius = 1.0
+height = 2.2
+radial_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="LowerCanopyMaterial"]
+albedo_color = Color(0.12, 0.34, 0.18, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="UpperCanopyMesh"]
+top_radius = 0.0
+bottom_radius = 0.72
+height = 1.8
+radial_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="UpperCanopyMaterial"]
+albedo_color = Color(0.2, 0.45, 0.22, 1)
+roughness = 1.0
+
+[node name="PineTree" type="Node3D"]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.75, 0)
+mesh = SubResource("TrunkMesh")
+surface_material_override/0 = SubResource("BarkMaterial")
+
+[node name="LowerCanopy" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.05, 0)
+mesh = SubResource("LowerCanopyMesh")
+surface_material_override/0 = SubResource("LowerCanopyMaterial")
+
+[node name="UpperCanopy" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.95, 0)
+mesh = SubResource("UpperCanopyMesh")
+surface_material_override/0 = SubResource("UpperCanopyMaterial")
