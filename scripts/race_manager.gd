@@ -3,7 +3,21 @@ extends Node
 const GHOST_SCENE: PackedScene = preload("res://scenes/ghost_car.tscn")
 const COURSE_LENGTH: float = 1000.0
 const DRIFT_SESSION_SECONDS: float = 120.0
-const RIVAL_FINISH_TIMES: Array[float] = [75.0, 90.0]
+## Rival pace in seconds per 1 km lap, per stage (index 0 is the faster one;
+## Dante is the Mountain Rally champion). Rivals are racing drivers, not
+## fixed ghosts: they ease off when they are far ahead of you and push when you
+## pull away, so the race stays close without being scripted.
+const RIVAL_LAP_TIMES_BY_THEME: Dictionary = {
+	1: [52.0, 58.0],
+	2: [48.0, 54.0],
+	3: [44.0, 50.0],
+}
+const RIVAL_FINISH_TIMES: Array[float] = [48.0, 54.0]
+const RIVAL_CATCH_UP: float = 0.35      # extra speed when you are far ahead
+const RIVAL_CATCH_UP_RANGE: float = 200.0
+const RIVAL_EASE_OFF: float = 0.25      # speed lost when a rival is far ahead
+const RIVAL_EASE_OFF_RANGE: float = 120.0
+const RIVAL_ACCELERATION: float = 6.0
 const RIVAL_LANES: Array[float] = [-3.6, 3.6]
 const RIVAL_NAMES_BY_THEME: Dictionary = {
 	1: ["MARCO", "LEO"],
@@ -188,7 +202,10 @@ func _ready() -> void:
 			"car": ghost,
 			"lane": RIVAL_LANES[index],
 			"finish_time": RIVAL_FINISH_TIMES[index],
-			"name": rival_names[index]
+			"name": rival_names[index],
+			"total": 0.0,
+			"done_at": -1.0,
+			"speed": COURSE_LENGTH / RIVAL_FINISH_TIMES[index]
 		})
 	pursuit = Pursuit.new()
 	pursuit.name = "Pursuit"
@@ -269,15 +286,8 @@ func _process(delta: float) -> void:
 				track.get_nearest_course_distance(player.global_position, player_distance)
 			)
 
-	if _race_started and not _drift_mode:
-		for rival in _rivals:
-			var rival_speed := COURSE_LENGTH / float(rival["finish_time"])
-			var rival_distance := minf(elapsed_time * rival_speed, COURSE_LENGTH)
-			var ghost: GhostCar = rival["car"]
-			ghost.set_race_pose(
-				track.get_course_transform(rival_distance, float(rival["lane"])),
-				rival_speed
-			)
+	if _race_started and not _race_finished and not _drift_mode:
+		_update_rivals(delta)
 	_hud_accumulator += delta
 	if _hud_accumulator >= 0.1:
 		_hud_accumulator = 0.0
@@ -438,6 +448,7 @@ func _start_countdown() -> void:
 	_busted = false
 	if race_hud != null:
 		race_hud.rebuild_map()
+	_reset_rivals()
 	if pursuit != null:
 		pursuit.stop()
 	if music != null:
@@ -503,7 +514,7 @@ func _finish_race(was_busted: bool = false) -> void:
 		pursuit.stop()
 	player.stop_after_finish()
 	_set_paused(false)
-	var final_rank := _calculate_rank()
+	var final_rank := _calculate_rank(not _busted and not _drift_mode)
 	_overlay_layer.visible = true
 	_menu_panel.visible = false
 	_settings_popup.visible = false
@@ -743,6 +754,7 @@ func _on_theme_changed(theme_id: int, theme_name: String) -> void:
 	var stage_prefix := "DRIFT ARENA  ·  " if _drift_mode else ""
 	track_label.text = stage_prefix + "[%d] %s" % [theme_id, theme_name]
 	_apply_rival_names(_rival_names_for_theme(theme_id))
+	_apply_rival_pace(theme_id)
 	_apply_quality()
 	_refresh_selection()
 
@@ -800,24 +812,74 @@ func _apply_quality() -> void:
 	_update_cinematic_overlay()
 
 
+func _race_length() -> float:
+	return float(total_laps) * COURSE_LENGTH
+
+
+func _reset_rivals() -> void:
+	for index in range(_rivals.size()):
+		var rival: Dictionary = _rivals[index]
+		var speed := COURSE_LENGTH / float(rival["finish_time"])
+		rival["total"] = 0.0
+		rival["done_at"] = -1.0
+		rival["speed"] = speed
+		var ghost: GhostCar = rival["car"]
+		ghost.set_race_pose(track.get_course_transform(0.0, float(rival["lane"])), 0.0)
+
+
+func _apply_rival_pace(theme_id: int) -> void:
+	var lap_times: Array = RIVAL_LAP_TIMES_BY_THEME.get(theme_id, RIVAL_LAP_TIMES_BY_THEME[2])
+	for index in range(_rivals.size()):
+		if index < lap_times.size():
+			_rivals[index]["finish_time"] = float(lap_times[index])
+
+
+func _update_rivals(delta: float) -> void:
+	var race_length := _race_length()
+	var player_total := _player_total_distance()
+	for rival in _rivals:
+		var ghost: GhostCar = rival["car"]
+		if float(rival["done_at"]) >= 0.0:
+			continue
+		var base_speed := COURSE_LENGTH / float(rival["finish_time"])
+		var ahead_by := float(rival["total"]) - player_total  # + = rival is ahead
+		var factor := 1.0
+		if ahead_by < 0.0:
+			factor += clampf(-ahead_by / RIVAL_CATCH_UP_RANGE, 0.0, 1.0) * RIVAL_CATCH_UP
+		else:
+			factor -= clampf(ahead_by / RIVAL_EASE_OFF_RANGE, 0.0, 1.0) * RIVAL_EASE_OFF
+		var speed := move_toward(float(rival["speed"]), base_speed * factor, RIVAL_ACCELERATION * delta)
+		rival["speed"] = speed
+		var total := minf(float(rival["total"]) + speed * delta, race_length)
+		rival["total"] = total
+		if total >= race_length:
+			rival["done_at"] = elapsed_time
+			speed = 0.0
+		ghost.set_race_pose(
+			track.get_course_transform(fposmod(total, COURSE_LENGTH), float(rival["lane"])),
+			speed
+		)
+
+
 func _player_total_distance() -> float:
 	return float(current_lap - 1) * COURSE_LENGTH + minf(player_distance, COURSE_LENGTH)
 
 
 func _rival_total_distance(rival: Dictionary) -> float:
-	return minf(
-		elapsed_time * COURSE_LENGTH / float(rival["finish_time"]),
-		float(total_laps) * COURSE_LENGTH
-	)
+	return float(rival["total"])
 
 
-func _calculate_rank() -> int:
-	# Compare whole-race distances; comparing a per-lap distance with the
-	# rivals' total used to drop the player's position from lap 2 onwards.
+func _calculate_rank(player_finished: bool = false) -> int:
+	# Whole-race distances (a per-lap player distance used to drop the position
+	# from lap 2 onwards). Once the player has crossed the line, only rivals
+	# that finished before them are ahead.
 	var rank := 1
 	var player_total := _player_total_distance()
 	for rival in _rivals:
-		if _rival_total_distance(rival) > player_total:
+		if player_finished:
+			if float(rival["done_at"]) >= 0.0:
+				rank += 1
+		elif float(rival["total"]) > player_total:
 			rank += 1
 	return rank
 
@@ -863,7 +925,7 @@ func _update_hud() -> void:
 	var rival_text := "RIVALS "
 	for index in range(_rivals.size()):
 		var rival: Dictionary = _rivals[index]
-		var progress := clampf(elapsed_time / float(rival["finish_time"]), 0.0, 1.0)
+		var progress := clampf(float(rival["total"]) / _race_length(), 0.0, 1.0)
 		if index > 0:
 			rival_text += "  "
 		rival_text += "%s %02d%%" % [rival["name"], roundi(progress * 100.0)]
