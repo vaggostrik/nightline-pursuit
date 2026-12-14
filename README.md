@@ -30,6 +30,13 @@ class hardware).
 - **Procedural audio**: engine, tire, countdown and turbo sounds are
   synthesized at runtime; the soundtrack streams `music/menu.ogg` and
   `music/race.ogg` with a volume slider in SETTINGS.
+- **Closed circuit**: the 1 km course is now a proper closed loop that rejoins
+  the start straight heading the same way, so laps chain seamlessly (the old
+  layout forked into two roads right after the start and sent you back head-on).
+  The start line is also the finish line (`START / FINISH` gate).
+- **Racing rivals**: the two rivals drive their own pace per stage and adapt to
+  you (they push when you pull away and ease off when far ahead), over any
+  number of laps. Positions are decided by whole-race distance and finish order.
 - **Race HUD**: round speedometer with rev arc, gear and nitro ring, live
   standings with gaps, lap/time panel and a course minimap that also tracks
   the rivals and the police cruiser. Drift Arena swaps the standings and map

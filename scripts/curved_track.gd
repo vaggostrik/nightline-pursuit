@@ -11,7 +11,7 @@ const TERRAIN_CELL: float = 20.0
 const TERRAIN_MIN_X: float = -400.0
 const TERRAIN_MAX_X: float = 400.0
 const TERRAIN_MIN_Z: float = -700.0
-const TERRAIN_MAX_Z: float = 100.0
+const TERRAIN_MAX_Z: float = 220.0
 const TERRAIN_STAMP_RADIUS: float = 110.0
 const TERRAIN_BLEND_START: float = 8.0
 const TERRAIN_BLEND_END: float = 100.0
@@ -54,7 +54,6 @@ func _ready() -> void:
 	_build_terrain()
 	_build_curbs()
 	_build_guardrails()
-	_build_finish_runoff()
 	_find_tunnel_range()
 	_build_forest()
 	_build_tunnel()
@@ -96,33 +95,58 @@ func _create_materials() -> void:
 
 
 func _make_track_curve() -> Curve3D:
-	# A tight 900 m circuit that returns near its start for multi-lap racing.
+	# A closed circuit shaped like a rounded rectangle. Its west edge is the
+	# start straight (x = 0): the course leaves it heading north, loops
+	# clockwise (east, south, west) and rejoins the same straight from the
+	# south, heading north again. The end of a lap is exactly the start of the
+	# next one, and no part of the road overlaps another (no fork, no U-turn).
+	# The loop width is bisected so the whole circuit is COURSE_LENGTH long.
+	var low := 60.0
+	var high := 400.0
+	for _iteration in range(40):
+		var middle := (low + high) * 0.5
+		if _loop_curve(middle).get_baked_length() < EXTENSION_LENGTH:
+			low = middle
+		else:
+			high = middle
+	return _loop_curve((low + high) * 0.5)
+
+
+func _loop_curve(width: float) -> Curve3D:
+	const NORTH_Z := -215.0
+	const SOUTH_Z := 105.0
+	const R_NW := 55.0
+	const R_NE := 70.0
+	const R_SE := 60.0
+	const R_SW := 55.0
+	var diagonal := 0.70710678
 	var points: Array[Vector3] = [
-		Vector3(0, -0.25, -90),
-		Vector3(0, 0, -160),
-		Vector3(-60, 6, -260),
-		Vector3(-140, 14, -350),
-		Vector3(-100, 22, -430),
-		Vector3(0, 26, -480),
-		Vector3(90, 20, -440),
-		Vector3(140, 12, -360),
-		Vector3(110, 6, -280),
-		Vector3(60, 0, -200),
-		Vector3(20, -0.25, -130),
-		Vector3(0, -0.25, -90)
+		Vector3(0.0, -0.25, START_Z - STRAIGHT_LENGTH),
+		# north-west corner
+		Vector3(0.0, 2.0, NORTH_Z + R_NW),
+		Vector3(R_NW - R_NW * diagonal, 7.0, NORTH_Z + R_NW - R_NW * diagonal),
+		Vector3(R_NW, 12.0, NORTH_Z),
+		# north edge (slight bow)
+		Vector3((R_NW + width - R_NE) * 0.5, 18.0, NORTH_Z - 8.0),
+		# north-east corner
+		Vector3(width - R_NE, 22.0, NORTH_Z),
+		Vector3(width - R_NE + R_NE * diagonal, 22.0, NORTH_Z + R_NE - R_NE * diagonal),
+		Vector3(width, 19.0, NORTH_Z + R_NE),
+		# east edge (the tunnel stretch), bowing outwards
+		Vector3(width + 12.0, 14.0, (NORTH_Z + R_NE + SOUTH_Z - R_SE) * 0.5),
+		# south-east corner
+		Vector3(width, 8.0, SOUTH_Z - R_SE),
+		Vector3(width - R_SE + R_SE * diagonal, 3.0, SOUTH_Z - R_SE + R_SE * diagonal),
+		Vector3(width - R_SE, 0.0, SOUTH_Z),
+		# south edge
+		Vector3((R_SW + width - R_SE) * 0.5, -0.25, SOUTH_Z + 6.0),
+		# south-west corner, back onto the start straight
+		Vector3(R_SW, -0.25, SOUTH_Z),
+		Vector3(R_SW - R_SW * diagonal, -0.25, SOUTH_Z - R_SW + R_SW * diagonal),
+		Vector3(0.0, -0.25, SOUTH_Z - R_SW),
+		Vector3(0.0, -0.25, START_Z)
 	]
-	var base_curve := _curve_from_points(points)
-	var scale_factor := EXTENSION_LENGTH / base_curve.get_baked_length()
-	var scaled_curve := _scale_curve(base_curve, scale_factor)
-
-	# Correct for the small arc-length difference caused by Curve3D baking.
-	for _iteration in range(3):
-		var error := EXTENSION_LENGTH - scaled_curve.get_baked_length()
-		if absf(error) < 0.05:
-			break
-		scaled_curve = _scale_curve(scaled_curve, EXTENSION_LENGTH / scaled_curve.get_baked_length())
-
-	return scaled_curve
+	return _curve_from_points(points)
 
 
 func _curve_from_points(points: Array[Vector3]) -> Curve3D:
@@ -590,27 +614,27 @@ func _guardrail_point(distance: float, side_sign: float, height: float) -> Vecto
 
 func _build_start_straight_guardrails() -> void:
 	var beam_mesh := BoxMesh.new()
-	beam_mesh.size = Vector3(0.2, 0.5, 180.0)
+	beam_mesh.size = Vector3(0.2, 0.5, 100.0)
 	var post_mesh := BoxMesh.new()
 	post_mesh.size = Vector3(0.24, 1.0, 0.24)
 	var body := StaticBody3D.new()
 	body.name = "StartStraightGuardrailCollision"
 	add_child(body)
 	var rail_shape := BoxShape3D.new()
-	rail_shape.size = Vector3(0.3, 0.72, 180.0)
+	rail_shape.size = Vector3(0.3, 0.72, 100.0)
 	var post_transforms: Array[Transform3D] = []
 	for side_sign in [-1.0, 1.0]:
 		var beam := MeshInstance3D.new()
-		beam.position = Vector3(side_sign * 7.55, 0.5, 0.0)
+		beam.position = Vector3(side_sign * 7.55, 0.5, -40.0)
 		beam.mesh = beam_mesh
 		beam.material_override = _guardrail_material
 		add_child(beam)
 
 		var collision := CollisionShape3D.new()
-		collision.position = Vector3(side_sign * 7.55, 0.5, 0.0)
+		collision.position = Vector3(side_sign * 7.55, 0.5, -40.0)
 		collision.shape = rail_shape
 		body.add_child(collision)
-		for post_index in range(10):
+		for post_index in range(6):
 			post_transforms.append(
 				Transform3D(
 					Basis.IDENTITY,
@@ -628,55 +652,6 @@ func _build_start_straight_guardrails() -> void:
 	post_instance.multimesh = posts
 	post_instance.material_override = _guardrail_material
 	add_child(post_instance)
-
-
-func _build_finish_runoff() -> void:
-	var finish_point := route_curve.sample_baked(route_curve.get_baked_length(), true)
-	var tangent := _curve_tangent(route_curve.get_baked_length())
-	var flat_tangent := Vector3(tangent.x, 0.0, tangent.z).normalized()
-	var basis := Basis.looking_at(flat_tangent, Vector3.UP)
-	var runoff_length := 150.0
-	var runoff_center := finish_point + flat_tangent * (runoff_length * 0.5)
-
-	var runoff_mesh := BoxMesh.new()
-	runoff_mesh.size = Vector3(road_width, 0.5, runoff_length + 2.0)
-	var runoff_instance := MeshInstance3D.new()
-	runoff_instance.name = "FinishRunoffMesh"
-	runoff_instance.transform = Transform3D(basis, runoff_center + Vector3.UP * 0.002)
-	runoff_instance.mesh = runoff_mesh
-	runoff_instance.material_override = _road_material
-	add_child(runoff_instance)
-
-	var runoff_body := StaticBody3D.new()
-	runoff_body.name = "FinishRunoffCollision"
-	runoff_body.transform = Transform3D(basis, runoff_center)
-	add_child(runoff_body)
-	var runoff_shape := CollisionShape3D.new()
-	var runoff_box := BoxShape3D.new()
-	runoff_box.size = Vector3(road_width, 0.5, runoff_length + 2.0)
-	runoff_shape.shape = runoff_box
-	runoff_body.add_child(runoff_shape)
-
-	var end_barrier := StaticBody3D.new()
-	end_barrier.name = "RunoffEndBarrier"
-	end_barrier.transform = Transform3D(
-		basis,
-		finish_point + flat_tangent * (runoff_length + 1.0) + Vector3.UP * 0.5
-	)
-	add_child(end_barrier)
-	var barrier_shape := CollisionShape3D.new()
-	var barrier_box := BoxShape3D.new()
-	barrier_box.size = Vector3(road_width, 1.0, 0.8)
-	barrier_shape.shape = barrier_box
-	end_barrier.add_child(barrier_shape)
-
-	var barrier_mesh := MeshInstance3D.new()
-	barrier_mesh.name = "RunoffEndBarrierVisual"
-	barrier_mesh.transform = end_barrier.transform
-	barrier_mesh.mesh = BoxMesh.new()
-	barrier_mesh.mesh.size = Vector3(road_width, 1.0, 0.8)
-	barrier_mesh.material_override = _guardrail_material
-	add_child(barrier_mesh)
 
 
 func _make_road_mesh(curve: Curve3D) -> ArrayMesh:
@@ -1075,54 +1050,16 @@ func _build_tunnel() -> void:
 
 
 func _build_finish_gate() -> void:
+	# The circuit is closed, so the start line is also the finish line. The
+	# gate itself is the "GrandPrixGate" in main.tscn; this adds the painted line.
 	var finish := _course_sample(COURSE_LENGTH)
-	var tangent := _course_tangent(COURSE_LENGTH)
-	var gate := Node3D.new()
-	gate.name = "FinishGate"
-	gate.position = finish
-	gate.rotation.y = atan2(-tangent.x, -tangent.z)
-	add_child(gate)
+	var line := Node3D.new()
+	line.name = "FinishGate"
+	line.position = finish
+	add_child(line)
 
-	var post_mesh := BoxMesh.new()
-	post_mesh.size = Vector3(0.48, 4.2, 0.48)
-	var beam_mesh := BoxMesh.new()
-	beam_mesh.size = Vector3(12.4, 0.42, 0.5)
-	var sign_mesh := BoxMesh.new()
-	sign_mesh.size = Vector3(4.2, 0.95, 0.3)
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color(0.9, 0.88, 0.78, 1.0)
-	var red := StandardMaterial3D.new()
-	red.albedo_color = Color(0.78, 0.08, 0.055, 1.0)
-
-	for x_position in [-5.8, 5.8]:
-		var post := MeshInstance3D.new()
-		post.position = Vector3(x_position, 2.1, 0)
-		post.mesh = post_mesh
-		post.material_override = white
-		gate.add_child(post)
-
-	var beam := MeshInstance3D.new()
-	beam.position = Vector3(0, 4.1, 0)
-	beam.mesh = beam_mesh
-	beam.material_override = red
-	gate.add_child(beam)
-
-	var sign := MeshInstance3D.new()
-	sign.position = Vector3(0, 4.9, 0.03)
-	sign.mesh = sign_mesh
-	sign.material_override = white
-	gate.add_child(sign)
-
-	var finish_text := Label3D.new()
-	finish_text.name = "FinishText"
-	finish_text.position = Vector3(0, 4.85, 0.22)
-	finish_text.pixel_size = 0.012
-	finish_text.font_size = 64
-	finish_text.outline_size = 8
-	finish_text.modulate = Color(0.65, 0.035, 0.025, 1.0)
-	finish_text.text = "FINISH"
-	gate.add_child(finish_text)
-
 	var finish_line_mesh := BoxMesh.new()
 	finish_line_mesh.size = Vector3(road_width, 0.025, 1.2)
 	var finish_line := MeshInstance3D.new()
@@ -1130,7 +1067,7 @@ func _build_finish_gate() -> void:
 	finish_line.position.y = 0.27
 	finish_line.mesh = finish_line_mesh
 	finish_line.material_override = white
-	gate.add_child(finish_line)
+	line.add_child(finish_line)
 
 
 func get_course_transform(distance: float, lane_offset: float = 0.0) -> Transform3D:

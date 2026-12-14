@@ -354,13 +354,23 @@ class Dial extends Control:
 	var _shown_speed: float = 0.0
 
 	func set_state(new_speed: float, new_gear: String, new_rpm: float, new_nitro: float, new_boost: bool) -> void:
+		var new_nitro_clamped := clampf(new_nitro, 0.0, 1.0)
+		var changed := (
+			absf(new_speed - _shown_speed) > 0.3
+			or new_gear != gear_text
+			or absf(new_rpm - rpm) > 0.004
+			or absf(new_nitro_clamped - nitro) > 0.004
+			or new_boost != boosting
+		)
 		speed_kmh = new_speed
 		gear_text = new_gear
 		rpm = new_rpm
-		nitro = clampf(new_nitro, 0.0, 1.0)
+		nitro = new_nitro_clamped
 		boosting = new_boost
 		_shown_speed = lerpf(_shown_speed, speed_kmh, 0.35)
-		queue_redraw()
+		# Only redraw when something visible changed (cheaper on integrated GPUs).
+		if changed:
+			queue_redraw()
 
 	func _draw() -> void:
 		var center := size * 0.5
