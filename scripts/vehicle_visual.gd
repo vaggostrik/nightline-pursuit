@@ -96,6 +96,10 @@ const MODEL_SPECS: Array[Dictionary] = [
 		"wheel_x": 0.85,
 		"wheel_z": 1.6,
 		"wheel_radius": 0.34,
+		# The taxi shell is split: main_frame is only the roof/doors, while the
+		# hood, trunk and rear quarters use interior_bottom. Name both so the
+		# whole car takes the swatch; the name heuristic cannot find them.
+		"paint_materials": ["main_frame", "interior_bottom"],
 		"engine": "v8"
 	},
 	{
@@ -466,6 +470,7 @@ func _find_body_material() -> void:
 	var fallback: MeshInstance3D = null
 	var fallback_volume := 0.0
 	var candidates: Array[StandardMaterial3D] = []
+	var explicit_paint: Array = get_model_spec(model_id).get("paint_materials", [])
 	for child in _model_instance.get_children():
 		if not child is MeshInstance3D:
 			continue
@@ -474,6 +479,18 @@ func _find_body_material() -> void:
 		var volume := box.size.x * box.size.y * box.size.z
 		var material := mesh_instance.material_override as StandardMaterial3D
 		if material == null:
+			continue
+		if not explicit_paint.is_empty():
+			# Spec-named paint materials bypass the name heuristic entirely.
+			if explicit_paint.has(material.resource_name):
+				var owned_named := _assign_body_material(mesh_instance)
+				if owned_named != null:
+					_paint_materials.append(owned_named)
+					_paint_bases.append(owned_named.albedo_color)
+					if volume > best_volume:
+						best_volume = volume
+						_body_material = owned_named
+						_body_base_color = owned_named.albedo_color
 			continue
 		if volume > fallback_volume:
 			fallback_volume = volume
