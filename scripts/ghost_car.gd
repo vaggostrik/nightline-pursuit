@@ -2,6 +2,7 @@ class_name GhostCar
 extends Node3D
 
 var model_id: int = 2
+var underglow_light_enabled: bool = true
 var _speed_meters_per_second: float = 0.0
 var _vehicle_visual: VehicleVisual
 var _previous_forward: Vector3 = Vector3(0.0, 0.0, -1.0)
@@ -19,14 +20,16 @@ func _ready() -> void:
 func _create_underglow() -> void:
 	var color := Color(0.12, 0.9, 1.0) if model_id % 2 == 0 else Color(1.0, 0.15, 0.75)
 
-	var light := OmniLight3D.new()
-	light.name = "GhostUnderglow"
-	light.position = Vector3(0.0, -0.42, 0.0)
-	light.light_color = color
-	light.light_energy = 0.35
-	light.omni_range = 2.8
-	light.shadow_enabled = false
-	add_child(light)
+	# Traffic turns this off: each extra OmniLight costs GL Compatibility a light slot.
+	if underglow_light_enabled:
+		var light := OmniLight3D.new()
+		light.name = "GhostUnderglow"
+		light.position = Vector3(0.0, -0.42, 0.0)
+		light.light_color = color
+		light.light_energy = 0.35
+		light.omni_range = 2.8
+		light.shadow_enabled = false
+		add_child(light)
 
 	var disc := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()

@@ -408,6 +408,22 @@ func set_race_control(enabled: bool) -> void:
 	controls_enabled = enabled
 
 
+## Called by Traffic when the player touches a traffic car. Bleeds speed and
+## spins the chassis in the direction the car was hit from; the spin side is
+## picked from which way the push points so the car turns away from the hit.
+func apply_traffic_hit(push_direction: Vector3) -> void:
+	if not controls_enabled:
+		return
+	var flat_push := Vector3(push_direction.x, 0.0, push_direction.z)
+	if flat_push.length_squared() < 0.0001:
+		return
+	flat_push = flat_push.normalized()
+	linear_velocity *= 0.65
+	apply_central_impulse(flat_push * mass * 1.2)
+	var spin_sign := 1.0 if flat_push.cross(-global_basis.z).y > 0.0 else -1.0
+	apply_torque_impulse(Vector3.UP * spin_sign * mass * 0.9)
+
+
 func set_paint(paint_id: int) -> void:
 	_paint_id = clampi(paint_id, 0, VehicleVisual.PAINT_COLORS.size() - 1)
 	if _vehicle_visual != null:
