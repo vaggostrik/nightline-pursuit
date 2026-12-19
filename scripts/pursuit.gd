@@ -20,13 +20,13 @@ const GHOST_SCENE: PackedScene = preload("res://scenes/ghost_car.tscn")
 
 const POLICE_MODEL_ID: int = 4  # POLICE CRUISER in VehicleVisual.MODEL_SPECS
 const MAX_HEAT: int = 5
-const SECONDS_PER_HEAT: float = 18.0
+const SECONDS_PER_HEAT: float = 25.0
 const JOIN_DISTANCE: float = 90.0   # player must be this far down the road
 const JOIN_SECONDS: float = 10.0    # placeholder
 const SPAWN_GAP: float = 70.0
-const BUST_RANGE: float = 8.0
+const BUST_RANGE: float = 6.0
 const TAIL_DISTANCE: float = 3.5
-const BUST_SECONDS: float = 1.6
+const BUST_SECONDS: float = 3.0
 const MIN_POLICE_SPEED: float = 22.0
 const MAX_POLICE_SPEED: float = 78.0
 const CATCH_UP_GAP: float = 130.0

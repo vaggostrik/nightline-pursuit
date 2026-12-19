@@ -132,6 +132,7 @@ var _music_toggle: CheckButton
 var music_enabled: bool = true
 var pursuit_enabled: bool = true
 var pursuit: Pursuit
+var traffic: Traffic
 var speed_fx: SpeedFx
 var race_hud: RaceHud
 var _pursuit_buttons: Array[Button] = []
@@ -212,6 +213,11 @@ func _ready() -> void:
 	pursuit.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(pursuit)
 	pursuit.setup(self, player, track, sound_manager)
+	traffic = Traffic.new()
+	traffic.name = "Traffic"
+	traffic.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(traffic)
+	traffic.setup(player, track)
 	pursuit.busted.connect(_on_busted)
 	speed_fx = SpeedFx.new()
 	add_child(speed_fx)
@@ -313,6 +319,8 @@ func _set_state(state: int) -> void:
 	_menu_state = clampi(state, STATE_TITLE, STATE_TRACK)
 	if pursuit != null:
 		pursuit.stop()
+	if traffic != null:
+		traffic.stop()
 	if music != null:
 		music.play_menu()
 	_menu_panel.visible = true
@@ -451,6 +459,8 @@ func _start_countdown() -> void:
 	_reset_rivals()
 	if pursuit != null:
 		pursuit.stop()
+	if traffic != null:
+		traffic.stop()
 	if music != null:
 		music.play_race()
 	if _cinematic_layer != null:
@@ -497,6 +507,8 @@ func _start_countdown() -> void:
 	player.set_race_control(true)
 	if pursuit_enabled and not _drift_mode:
 		pursuit.start()
+	if not _drift_mode:
+		traffic.start()
 
 
 func _on_busted() -> void:
@@ -512,6 +524,8 @@ func _finish_race(was_busted: bool = false) -> void:
 	if pursuit != null:
 		escaped_heat = pursuit.peak_heat
 		pursuit.stop()
+	if traffic != null:
+		traffic.stop()
 	player.stop_after_finish()
 	_set_paused(false)
 	var final_rank := _calculate_rank(not _busted and not _drift_mode)
