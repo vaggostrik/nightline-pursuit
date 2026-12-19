@@ -18,8 +18,8 @@ const MAX_SPEED: float = 34.0   # m/s, about 122 km/h
 const HIT_RADIUS: float = 2.4
 const HIT_HEIGHT: float = 1.6
 const HIT_COOLDOWN: float = 1.5
-## Keep traffic out of the start straight so the grid is never blocked.
-const FIRST_SPAWN_DISTANCE: float = 120.0
+## First car sits just past the grid so traffic is visible from the first seconds.
+const FIRST_SPAWN_DISTANCE: float = 60.0
 
 var _player: PlayerCar
 var _track: CurvedTrackBuilder
