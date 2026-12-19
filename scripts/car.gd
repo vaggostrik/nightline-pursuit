@@ -73,6 +73,10 @@ var _garage_spin: float = 0.0
 
 ## Dedicated light layer so the soft car fill never illuminates the road.
 const CAR_FILL_LIGHT_LAYER: int = 20
+## Height (m, above the car origin) the garage camera aims at. Lower than the
+## car's centre so the car sits in the upper part of the frame, clear of the
+## swatch and button row along the bottom of the menu.
+const GARAGE_LOOK_HEIGHT: float = -0.25
 
 const CAMERA_PRESETS: Array[Vector3] = [
 	Vector3(0.0, 3.4, 7.0),
@@ -351,7 +355,9 @@ func _update_garage_camera(delta: float) -> void:
 			_sport_kit.rotation.y = _garage_spin
 		var stage_basis := Basis(Vector3.UP, rotation.y)
 		follow_camera.global_position = global_position + stage_basis * Vector3(3.4, 2.05, -4.6)
-		follow_camera.look_at(global_position + Vector3.UP * 0.75, Vector3.UP)
+		# Aiming below the car's centre lifts it above the bottom swatch and
+		# button row; aiming at the centre left the car sitting too low.
+		follow_camera.look_at(global_position + Vector3.UP * GARAGE_LOOK_HEIGHT, Vector3.UP)
 		follow_camera.fov = 43.0
 		follow_camera.h_offset = 0.0
 		return
