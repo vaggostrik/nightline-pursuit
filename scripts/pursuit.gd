@@ -27,7 +27,7 @@ const SPAWN_GAP: float = 70.0
 const BUST_RANGE: float = 6.0
 const TAIL_DISTANCE: float = 3.5
 const BUST_SECONDS: float = 3.0
-const MIN_POLICE_SPEED: float = 22.0
+const MIN_POLICE_SPEED: float = 16.0   # about 58 km/h: a normal pace, not an instant catch
 const MAX_POLICE_SPEED: float = 78.0
 const CATCH_UP_GAP: float = 130.0
 const FAR_GAP: float = 260.0
@@ -174,9 +174,10 @@ func _update_heat(delta: float) -> void:
 func _join(player_total: float) -> void:
 	joined = true
 	_spawn_pending = false
-	# Near the start line the cruiser appears at the line itself (the course is
-	# not defined behind it), so a stationary player is caught almost at once.
-	_police_total = maxf(player_total - SPAWN_GAP, 0.0)
+	# The course is a loop, so the cruiser can start SPAWN_GAP behind the player
+	# even right at the line; _place_police wraps the distance. Spawning on the
+	# bumper (the old clamp at distance 0) busted the player about 3 s after joining.
+	_police_total = player_total - SPAWN_GAP
 	_police_speed = maxf(_smoothed_player_speed, MIN_POLICE_SPEED)
 	_police.visible = true
 	_place_police(0.0)
@@ -192,8 +193,9 @@ func _update_police(delta: float, player_total: float) -> void:
 	if gap > CATCH_UP_GAP:
 		target *= 1.0 + clampf((gap - CATCH_UP_GAP) / 260.0, 0.0, 0.25)
 	elif gap < 30.0:
-		# Right behind the player: stay glued rather than overshooting.
-		target = maxf(target, _smoothed_player_speed * 1.02)
+		# Close behind: stay just under your speed, so holding speed pulls away
+		# and only slowing down lets the cruiser catch up.
+		target = maxf(target, _smoothed_player_speed * 0.97)
 	target = clampf(target, MIN_POLICE_SPEED + 2.0 * float(heat), MAX_POLICE_SPEED)
 	_police_speed = move_toward(_police_speed, target, 16.0 * delta)
 	_police_total += _police_speed * delta
