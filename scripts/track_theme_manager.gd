@@ -283,20 +283,36 @@ func _build_palms() -> void:
 	_add_multimesh("PalmFronds", leaf_mesh, leaf_material, leaf_transforms)
 
 
+## Kenney City Kit (Commercial) buildings. Each GLB is one mesh with one
+## material, so each model type becomes one MultiMesh. Sizes are the measured
+## bounds in GLB units (origin at the base, centred on the footprint).
+## CITY_MODEL_SCALE turns units into metres: at 10 m per unit the models match
+## the old box towers (22–88 m tall, 14–26 m wide).
+const CITY_MODEL_DIR := "res://assets/city/kenney_commercial/GLB format/"
+const CITY_MODEL_SCALE: float = 10.0
+const CITY_MODELS: Array = [
+	{"file": "building-skyscraper-b.glb", "size": Vector3(1.36, 4.48, 1.36)},
+	{"file": "building-skyscraper-d.glb", "size": Vector3(1.28, 5.47, 1.39)},
+	{"file": "building-m.glb", "size": Vector3(1.24, 3.15, 1.24)},
+	{"file": "building-n.glb", "size": Vector3(2.32, 2.48, 1.82)},
+	{"file": "building-l.glb", "size": Vector3(1.37, 2.27, 1.4)},
+	{"file": "building-j.glb", "size": Vector3(2.08, 1.69, 1.34)},
+]
+
+
 func _build_city() -> void:
-	var building_mesh := BoxMesh.new()
-	building_mesh.size = Vector3.ONE
+	var building_meshes := _load_city_meshes()
 	var window_mesh := BoxMesh.new()
 	window_mesh.size = Vector3.ONE
-	var building_material := StandardMaterial3D.new()
-	building_material.albedo_color = Color(0.22, 0.18, 0.36)
-	building_material.roughness = 0.85
 	var window_material := StandardMaterial3D.new()
 	window_material.albedo_color = Color(0.62, 0.3, 1.0)
 	window_material.emission_enabled = true
 	window_material.emission = Color(0.45, 0.13, 1.0)
 	window_material.emission_energy_multiplier = 1.3
-	var building_transforms: Array[Transform3D] = []
+	var building_transforms: Array = []
+	for _model in CITY_MODELS:
+		var bucket: Array[Transform3D] = []
+		building_transforms.append(bucket)
 	var window_transforms: Array[Transform3D] = []
 	var cyan_sign_transforms: Array[Transform3D] = []
 	var magenta_sign_transforms: Array[Transform3D] = []
@@ -309,15 +325,17 @@ func _build_city() -> void:
 			var side_offset: float = side_sign * (34.0 + float(building_index % 4) * 9.0)
 			var pose := track.get_course_transform(distance, side_offset)
 			var yaw := _yaw_from_basis(pose.basis)
-			var width := 14.0 + float(building_index % 4) * 4.0
-			var depth := 14.0 + float(building_index % 3) * 4.0
-			var height := 22.0 + float((building_index * 17) % 66)
+			var model_index := building_index % CITY_MODELS.size()
+			var model_size: Vector3 = CITY_MODELS[model_index]["size"] * CITY_MODEL_SCALE
+			var width := model_size.x
+			var depth := model_size.z
+			var height := model_size.y
 			var base_y := track.get_ground_height(pose.origin.x, pose.origin.z)
 			var building_basis := Basis(Vector3.UP, yaw)
-			building_transforms.append(
+			(building_transforms[model_index] as Array[Transform3D]).append(
 				Transform3D(
-					building_basis.scaled(Vector3(width, height, depth)),
-					Vector3(pose.origin.x, base_y + height * 0.5, pose.origin.z)
+					building_basis.scaled(Vector3.ONE * CITY_MODEL_SCALE),
+					Vector3(pose.origin.x, base_y, pose.origin.z)
 				)
 			)
 			var toward_road: float = -signf(side_offset)
@@ -350,7 +368,16 @@ func _build_city() -> void:
 			building_index += 1
 		distance += 110.0
 
-	_add_multimesh("NeonBuildings", building_mesh, building_material, building_transforms)
+	for model_index in range(CITY_MODELS.size()):
+		var city_mesh: Mesh = building_meshes[model_index]
+		if city_mesh == null:
+			continue
+		_add_multimesh(
+			"NeonBuildings%d" % model_index,
+			city_mesh,
+			null,
+			building_transforms[model_index] as Array[Transform3D]
+		)
 	_add_multimesh("NeonWindows", window_mesh, window_material, window_transforms)
 	_add_multimesh("NeonSignsCyan", window_mesh, _make_neon_material(Color(0.05, 0.9, 1.0)), cyan_sign_transforms)
 	_add_multimesh("NeonSignsMagenta", window_mesh, _make_neon_material(Color(1.0, 0.12, 0.7)), magenta_sign_transforms)
@@ -494,6 +521,35 @@ func _add_multimesh(
 	transforms: Array[Transform3D]
 ) -> void:
 	_theme_scenery.add_child(_make_multimesh(node_name, mesh, material, transforms))
+
+
+## One mesh per CITY_MODELS entry, in the same order. A failed load leaves a
+## null slot, which _build_city skips instead of aborting the theme.
+func _load_city_meshes() -> Array[Mesh]:
+	var meshes: Array[Mesh] = []
+	for model in CITY_MODELS:
+		var mesh: Mesh = null
+		var scene := load(CITY_MODEL_DIR + model["file"]) as PackedScene
+		if scene != null:
+			var instance := scene.instantiate()
+			var mesh_node := _find_first_mesh(instance)
+			if mesh_node != null:
+				mesh = mesh_node.mesh
+			instance.free()
+		if mesh == null:
+			push_warning("Track city: could not load %s" % model["file"])
+		meshes.append(mesh)
+	return meshes
+
+
+static func _find_first_mesh(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node
+	for child in node.get_children():
+		var found := _find_first_mesh(child)
+		if found != null:
+			return found
+	return null
 
 
 func _yaw_from_basis(basis: Basis) -> float:
