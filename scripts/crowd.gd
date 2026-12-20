@@ -1,54 +1,73 @@
 class_name Crowd
 extends Node3D
 
-## Trackside spectators, built in code as low-poly figures. The Kenney FBX
-## has no usable animation binding and its skin is not bound, so from the road
-## it read as untextured T-poses (white crosses). Each figure is a handful of
-## boxes with arms hanging at the sides and vertex-coloured clothing, merged to
-## one mesh so a spectator costs one draw call. All figures share one material.
+## Trackside spectators built from the Quaternius "Animated Human" rig
+## (assets/characters/quaternius_human). The FBX has a bound skin and real
+## animation, so each figure plays its Idle clip and reads as a person from the
+## road. The earlier Kenney model had no usable skin or animation and rendered
+## as untextured T-poses. Each spectator is one skinned mesh (one draw call),
+## and figures share a few tinted materials so the crowd varies cheaply.
 
-const SHIRTS: Array[Color] = [
-	Color(0.85, 0.2, 0.22),
-	Color(0.2, 0.45, 0.9),
-	Color(0.95, 0.78, 0.2),
-	Color(0.22, 0.72, 0.42),
-	Color(0.92, 0.92, 0.95),
-	Color(0.55, 0.3, 0.8),
-	Color(0.95, 0.5, 0.15),
-]
-const TROUSERS: Array[Color] = [
-	Color(0.12, 0.13, 0.18),
-	Color(0.3, 0.3, 0.34),
-	Color(0.2, 0.22, 0.35),
-]
-const SKINS: Array[Color] = [
-	Color(0.93, 0.76, 0.62),
-	Color(0.78, 0.56, 0.42),
-	Color(0.5, 0.34, 0.25),
-]
-const HAIRS: Array[Color] = [
-	Color(0.1, 0.08, 0.07),
-	Color(0.45, 0.3, 0.15),
-	Color(0.75, 0.7, 0.6),
-	Color(0.2, 0.12, 0.3),
+const HUMAN_PATH := "res://assets/characters/quaternius_human/FBX/Animated Human.fbx"
+## The FBX is in its own units (about 5.28 m from foot to head); this brings a
+## figure to roughly 1.8 m. Its feet sit at y = 0 with no vertical offset.
+const HUMAN_SCALE: float = 0.34
+## The figure's toes point along -X in its own frame, so this turns the front
+## to local +Z, the direction the crowd code expects.
+const HUMAN_YAW: float = PI * 0.5
+const IDLE_ANIMATION := "Human Armature|Idle"
+## The FBX material arrives with no albedo texture, so the figures rendered as
+## flat white. These are the pack's clothed colour maps, bound one per variant.
+const TEXTURE_DIR := "res://assets/characters/quaternius_human/Textures/"
+const CLOTHES_TEXTURES: Array[String] = [
+	"ClothedLightSkin.png",
+	"ClothedLightSkin1.png",
+	"ClothedLightSkin2.png",
+	"ClothedDarkSkin.png",
+	"ClothedDarkSkin1.png",
+	"ClothedDarkSkin2.png",
 ]
 
+var _human_scene: PackedScene
 var _figures: Array[Node3D] = []
-var _figure_material: StandardMaterial3D
+var _base_yaws: Array[float] = []
+var _variant_materials: Array[StandardMaterial3D] = []
 var _time: float = 0.0
 
 
 func _ready() -> void:
-	_figure_material = StandardMaterial3D.new()
-	_figure_material.vertex_color_use_as_albedo = true
-	_figure_material.roughness = 0.9
-	_figure_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_human_scene = load(HUMAN_PATH) as PackedScene
+	if _human_scene == null:
+		push_warning("Crowd: spectator model missing, no spectators spawned")
+		return
+	_build_variant_materials()
 	var track := get_parent().get_node_or_null("CurvedTrackBuilder") as CurvedTrackBuilder
 	if track != null:
 		_spawn_along_track(track)
 	var arena := get_parent().get_node_or_null("DriftArena") as DriftArena
 	if arena != null:
 		arena.arena_ready.connect(_spawn_in_arena)
+
+
+## Builds one material per clothing texture, copied from the model's own
+## material. Spectators share these, so the crowd adds no materials per figure.
+func _build_variant_materials() -> void:
+	var template := _human_scene.instantiate()
+	var body := _find_mesh(template)
+	var base: StandardMaterial3D = null
+	if body != null:
+		base = body.get_active_material(0) as StandardMaterial3D
+	template.free()
+	if base == null:
+		return
+	for file_name in CLOTHES_TEXTURES:
+		var texture := load(TEXTURE_DIR + file_name) as Texture2D
+		if texture == null:
+			continue
+		var material := base.duplicate() as StandardMaterial3D
+		material.albedo_texture = texture
+		material.albedo_color = Color.WHITE
+		_variant_materials.append(material)
 
 
 func _spawn_along_track(track: CurvedTrackBuilder) -> void:
@@ -78,65 +97,57 @@ func _spawn_in_arena() -> void:
 
 func _add_figure(position: Vector3, facing_sign: float) -> void:
 	var index := _figures.size()
-	var figure := MeshInstance3D.new()
+	var figure := Node3D.new()
 	figure.name = "Spectator%d" % (index + 1)
-	figure.mesh = _build_figure_mesh(index)
-	figure.material_override = _figure_material
 	figure.position = position
-	figure.rotation.y = PI if facing_sign > 0.0 else 0.0
+	var base_yaw := PI if facing_sign > 0.0 else 0.0
+	figure.rotation.y = base_yaw
 	add_child(figure)
 
-	figure.set_meta("base_y", position.y)
-	figure.set_meta("base_yaw", figure.rotation.y)
+	var human := _human_scene.instantiate() as Node3D
+	human.scale = Vector3.ONE * HUMAN_SCALE
+	human.rotation.y = HUMAN_YAW
+	figure.add_child(human)
+
+	var body := _find_mesh(human)
+	if body != null:
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not _variant_materials.is_empty():
+			body.material_override = _variant_materials[index % _variant_materials.size()]
+
+	var player := _find_animation_player(human)
+	if player != null and player.has_animation(IDLE_ANIMATION):
+		player.get_animation(IDLE_ANIMATION).loop_mode = Animation.LOOP_LINEAR
+		player.play(IDLE_ANIMATION)
+		# Offset each figure's clip so the crowd does not move in lockstep.
+		player.seek(float(index) * 0.37, true)
+
 	_figures.append(figure)
-
-
-## Builds one spectator with its feet at the origin, facing +Z. Colours are
-## picked from fixed palettes by index so the crowd varies but is repeatable.
-static func _build_figure_mesh(index: int) -> ArrayMesh:
-	var shirt := SHIRTS[index % SHIRTS.size()]
-	var trousers := TROUSERS[(index * 2) % TROUSERS.size()]
-	var skin := SKINS[(index * 5) % SKINS.size()]
-	var hair := HAIRS[(index * 3) % HAIRS.size()]
-
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Legs
-	_add_box(tool, Vector3(-0.17, 0.0, -0.09), Vector3(-0.03, 0.82, 0.09), trousers)
-	_add_box(tool, Vector3(0.03, 0.0, -0.09), Vector3(0.17, 0.82, 0.09), trousers)
-	# Torso
-	_add_box(tool, Vector3(-0.22, 0.8, -0.12), Vector3(0.22, 1.5, 0.12), shirt)
-	# Arms, hanging at the sides
-	_add_box(tool, Vector3(-0.31, 0.86, -0.07), Vector3(-0.23, 1.48, 0.07), shirt)
-	_add_box(tool, Vector3(0.23, 0.86, -0.07), Vector3(0.31, 1.48, 0.07), shirt)
-	# Head and hair
-	_add_box(tool, Vector3(-0.12, 1.5, -0.11), Vector3(0.12, 1.76, 0.11), skin)
-	_add_box(tool, Vector3(-0.125, 1.69, -0.115), Vector3(0.125, 1.78, 0.115), hair)
-	return tool.commit()
-
-
-static func _add_box(tool: SurfaceTool, lo: Vector3, hi: Vector3, color: Color) -> void:
-	_add_quad(tool, Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3.RIGHT, color)
-	_add_quad(tool, Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, lo.y, lo.z), Vector3.LEFT, color)
-	_add_quad(tool, Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z), Vector3.UP, color)
-	_add_quad(tool, Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, lo.y, lo.z), Vector3.DOWN, color)
-	_add_quad(tool, Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3.BACK, color)
-	_add_quad(tool, Vector3(hi.x, lo.y, lo.z), Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3.FORWARD, color)
-
-
-static func _add_quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, color: Color) -> void:
-	tool.set_color(color)
-	for point in [a, b, c, a, c, d]:
-		tool.set_normal(normal)
-		tool.add_vertex(point)
+	_base_yaws.append(base_yaw)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	for index in range(_figures.size()):
-		var figure := _figures[index]
 		var offset := float(index) * 1.7
-		var bob := sin(_time * 1.6 + offset) * 0.02
-		figure.position.y = float(figure.get_meta("base_y")) + bob
-		var base_yaw: float = figure.get_meta("base_yaw")
-		figure.rotation.y = base_yaw + sin(_time * 0.7 + offset) * 0.09
+		_figures[index].rotation.y = _base_yaws[index] + sin(_time * 0.7 + offset) * 0.09
+
+
+static func _find_mesh(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node
+	for child in node.get_children():
+		var found := _find_mesh(child)
+		if found != null:
+			return found
+	return null
+
+
+static func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
