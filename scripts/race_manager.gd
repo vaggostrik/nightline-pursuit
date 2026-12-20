@@ -391,7 +391,7 @@ func _stage_briefing() -> Dictionary:
 		3:
 			return {
 				"title": "STAGE 3: MOUNTAIN RALLY",
-				"mission": "Take down Dante, the league champion, on his home gravel.",
+				"mission": "Take down Dante, the league champion, on his home mountain asphalt.",
 			}
 		_:
 			return {
@@ -617,7 +617,8 @@ func _return_to_menu() -> void:
 		player.reset_for_drift()
 	else:
 		player.reset_for_race()
-	_set_state(STATE_TRACK)
+	# Back to the title screen, as on launch, with the car already on the grid.
+	_set_state(STATE_TITLE)
 
 
 func _continue_to_garage() -> void:
@@ -1398,7 +1399,7 @@ func _build_track_state() -> void:
 	_track_state.add_child(cards)
 
 	var stage_names: Array[String] = ["SUNSET COAST", "MIDNIGHT NEON", "MOUNTAIN RALLY"]
-	var stage_notes: Array[String] = ["BEACH · GOLDEN HOUR", "CITY · NEON RAIN", "ALPINE · GRAVEL"]
+	var stage_notes: Array[String] = ["BEACH · GOLDEN HOUR", "CITY · NEON RAIN", "ALPINE · ASPHALT"]
 	var stage_colors: Array[Color] = [
 		Color(1.0, 0.55, 0.25),
 		Color(0.4, 0.85, 1.0),
