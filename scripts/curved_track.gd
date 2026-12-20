@@ -348,6 +348,11 @@ func _build_terrain() -> void:
 	nearest.fill(INF)
 	var target_heights := PackedFloat32Array()
 	target_heights.resize(count)
+	# Lowest road height each cell touches. A flat cell under a sloped road
+	# otherwise pokes through the asphalt (the road dips below the cell).
+	var road_floor := PackedFloat32Array()
+	road_floor.resize(count)
+	road_floor.fill(INF)
 	var sample_distance := 0.0
 	while sample_distance <= COURSE_LENGTH:
 		var point := _course_sample(sample_distance)
@@ -365,6 +370,8 @@ func _build_terrain() -> void:
 				if distance < TERRAIN_STAMP_RADIUS and distance < nearest[index]:
 					nearest[index] = distance
 					target_heights[index] = target_y
+				if distance < TERRAIN_CELL:
+					road_floor[index] = minf(road_floor[index], point.y)
 		sample_distance += TERRAIN_SAMPLE_STEP
 
 	_terrain_heights = PackedFloat32Array()
@@ -374,13 +381,17 @@ func _build_terrain() -> void:
 		if nearest[index] == INF:
 			_terrain_heights[index] = far_height
 		else:
-			var rise := clampf((target_heights[index] - 15.0) / 40.0, 0.0, 1.0)
+			# Sink the cell 0.3 m under the lowest road point it touches.
+			var target := target_heights[index]
+			if road_floor[index] != INF:
+				target = minf(target, road_floor[index] - 0.3)
+			var rise := clampf((target - 15.0) / 40.0, 0.0, 1.0)
 			# Slope climbs away from the road; flat right next to the asphalt.
 			var bank := smoothstep(12.0, 88.0, nearest[index])
-			var mountain_mass := target_heights[index] + 32.0 * rise * bank
+			var mountain_mass := target + 32.0 * rise * bank
 			far_height = maxf(far_height, mountain_mass)
 			var weight := smoothstep(TERRAIN_BLEND_START, TERRAIN_BLEND_END, nearest[index])
-			_terrain_heights[index] = lerpf(target_heights[index], far_height, weight)
+			_terrain_heights[index] = lerpf(target, far_height, weight)
 
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -749,7 +760,7 @@ func apply_theme(theme_id: int) -> void:
 		road_roughness = 0.32
 	elif theme_id == 3:
 		road_color = Color(0.2, 0.2, 0.22, 1.0)
-		edge_color = Color(0.7, 0.57, 0.36, 1.0)
+		edge_color = Color(0.9, 0.9, 0.84, 1.0)
 		center_color = Color(0.94, 0.69, 0.28, 1.0)
 		road_roughness = 0.82
 		_guardrail_material.albedo_color = Color(0.34, 0.2, 0.1, 1.0)
