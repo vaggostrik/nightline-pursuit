@@ -31,13 +31,12 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	match event.keycode:
-		KEY_1, KEY_KP_1:
-			apply_theme(1)
-		KEY_2, KEY_KP_2:
-			apply_theme(2)
-		KEY_3, KEY_KP_3:
-			apply_theme(3)
+	if event.is_action_pressed("theme_1"):
+		apply_theme(1)
+	elif event.is_action_pressed("theme_2"):
+		apply_theme(2)
+	elif event.is_action_pressed("theme_3"):
+		apply_theme(3)
 
 
 func apply_theme(theme_id: int, notify: bool = true) -> void:
