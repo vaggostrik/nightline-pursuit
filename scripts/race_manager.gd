@@ -233,7 +233,15 @@ func _ready() -> void:
 	player.set_race_control(false)
 	_on_theme_changed(theme_manager.active_theme_id, theme_manager.get_theme_name())
 	_update_hud()
-	_set_state(STATE_TITLE)
+	_play_intro_then_title()
+
+
+## The intro clip runs once at launch; the title screen (and its music) start
+## when it ends or is skipped.
+func _play_intro_then_title() -> void:
+	var intro := IntroVideo.new()
+	add_child(intro)
+	intro.finished.connect(func() -> void: _set_state(STATE_TITLE))
 
 
 func _input(event: InputEvent) -> void:
