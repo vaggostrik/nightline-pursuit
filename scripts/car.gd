@@ -100,12 +100,11 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_L:
-			_headlights_on = not _headlights_on
-			_update_headlights()
-		elif event.keycode == KEY_C:
-			camera_mode = (camera_mode + 1) % CAMERA_PRESETS.size()
+	if event.is_action_pressed("lights"):
+		_headlights_on = not _headlights_on
+		_update_headlights()
+	elif event.is_action_pressed("camera"):
+		camera_mode = (camera_mode + 1) % CAMERA_PRESETS.size()
 
 
 
@@ -115,7 +114,7 @@ func _physics_process(delta: float) -> void:
 			_course_distance,
 			track_builder.get_nearest_course_distance(global_position, _course_distance)
 		)
-	var reset_key_down := Input.is_key_pressed(KEY_R)
+	var reset_key_down := Input.is_action_pressed("recover")
 	if reset_key_down and not _reset_key_held:
 		_reset_upright()
 	_reset_key_held = reset_key_down
@@ -128,13 +127,13 @@ func _physics_process(delta: float) -> void:
 	_is_braking = controls_enabled and reversing_input and forward_speed > 2.0
 	_is_drifting = (
 		controls_enabled
-		and Input.is_key_pressed(KEY_SPACE)
+		and Input.is_action_pressed("drift")
 		and absf(steer_input) > 0.12
 		and speed_kmh > 18.0
 	)
 	_is_boosting = (
 		controls_enabled
-		and Input.is_key_pressed(KEY_SHIFT)
+		and Input.is_action_pressed("nitro")
 		and throttle > 0.0
 		and nitro_charge > 0.0
 	)

@@ -126,6 +126,22 @@ var _reward_total_rp: int = 0
 
 var _settings_popup: PanelContainer
 var unlock_all_cars: bool = false
+var show_controls_hint: bool = false
+var _binding_buttons: Dictionary = {}
+var _waiting_action: String = ""
+var _controls_popup: PanelContainer
+## Gameplay actions the player can rebind. Steering, menu and Esc/Enter stay fixed.
+const REBINDABLE_ACTIONS := [
+	{"action": "drift", "label": "DRIFT", "key": KEY_SPACE},
+	{"action": "nitro", "label": "NITRO", "key": KEY_SHIFT},
+	{"action": "recover", "label": "RECOVER", "key": KEY_R},
+	{"action": "camera", "label": "CAMERA", "key": KEY_C},
+	{"action": "lights", "label": "LIGHTS", "key": KEY_L},
+	{"action": "theme_1", "label": "THEME 1", "key": KEY_1},
+	{"action": "theme_2", "label": "THEME 2", "key": KEY_2},
+	{"action": "theme_3", "label": "THEME 3", "key": KEY_3},
+]
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_A, KEY_S, KEY_D]
 var _volume_slider: HSlider
 var _music_volume_slider: HSlider
 var _fullscreen_toggle: CheckButton
@@ -162,6 +178,7 @@ var _cinematic_menu_active: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_records.load(RECORDS_PATH)
+	_setup_key_bindings()
 	var profile := Progression.load_profile()
 	respect_points = int(profile["respect_points"])
 	wins = int(profile["wins"])
@@ -180,6 +197,7 @@ func _ready() -> void:
 	unlock_all_cars = bool(_records.get_value("garage", "unlock_all", false))
 	pursuit_enabled = bool(_records.get_value("race", "pursuit", true))
 	total_laps = int(_records.get_value("race", "laps", 3))
+	show_controls_hint = bool(_records.get_value("hud", "controls", false))
 	if not LAP_OPTIONS.has(total_laps):
 		total_laps = 3
 	music = get_node_or_null("../Music") as MusicPlayer
@@ -226,6 +244,7 @@ func _ready() -> void:
 	speed_fx.process_mode = Node.PROCESS_MODE_PAUSABLE
 	speed_fx.setup(player)
 	_hide_legacy_hud()
+	_apply_controls_hint()
 	var hud_layer := get_node_or_null("../HUD") as CanvasLayer
 	if hud_layer != null:
 		race_hud = RaceHud.new()
@@ -235,10 +254,30 @@ func _ready() -> void:
 	player.set_race_control(false)
 	_on_theme_changed(theme_manager.active_theme_id, theme_manager.get_theme_name())
 	_update_hud()
-	_set_state(STATE_TITLE)
+	_play_intro_then_title()
+
+
+## The intro clip runs once at launch; the title screen (and its music) start
+## when it ends or is skipped.
+func _play_intro_then_title() -> void:
+	var intro := IntroVideo.new()
+	add_child(intro)
+	intro.finished.connect(func() -> void: _set_state(STATE_TITLE))
 
 
 func _input(event: InputEvent) -> void:
+	if _waiting_action != "":
+		if event is InputEventKey and event.pressed and not event.echo:
+			get_viewport().set_input_as_handled()
+			var key := (event as InputEventKey).keycode
+			if key == KEY_ESCAPE:
+				_waiting_action = ""
+				_refresh_binding_buttons()
+			elif not key in RESERVED_KEYS:
+				var action := _waiting_action
+				_waiting_action = ""
+				_rebind(action, key)
+		return
 	if not _briefing_open:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -1091,6 +1130,7 @@ func _build_ui() -> void:
 	_build_footer()
 	_build_back_button()
 	_build_settings_popup()
+	_build_controls_popup()
 	_build_credits_panel()
 	_build_finish_panel()
 	_build_briefing_panel()
@@ -1127,12 +1167,6 @@ func _build_title_state() -> void:
 	logo.size = Vector2(320.0, 180.0)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_state.add_child(logo)
-
-	var subtitle := _make_overlay_label("ARCADE NIGHT RACING", 14, ACCENT_CYAN)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	subtitle.position = Vector2(34.0, 196.0)
-	subtitle.size = Vector2(420.0, 26.0)
-	_title_state.add_child(subtitle)
 
 	# Vertical menu column on the right, over the gradient scrim.
 	var box := VBoxContainer.new()
@@ -1218,7 +1252,7 @@ func _activate_title_menu(index: int) -> void:
 
 
 func _build_credits_panel() -> void:
-	_credits_popup = _make_center_panel("CreditsPopup", Vector2(520, 330))
+	_credits_popup = _make_center_panel("CreditsPopup", Vector2(520, 370))
 	_credits_popup.visible = false
 	_ui_root.add_child(_credits_popup)
 
@@ -1238,6 +1272,10 @@ func _build_credits_panel() -> void:
 	))
 	contents.add_child(_make_overlay_label(
 		"Soundtrack: menu.ogg / race.ogg",
+		12, Color(0.72, 0.78, 0.9)
+	))
+	contents.add_child(_make_overlay_label(
+		"Mountain trees: Jagobo (Sketchfab), CC BY 4.0",
 		12, Color(0.72, 0.78, 0.9)
 	))
 	contents.add_child(_make_overlay_label("Made with Godot 4", 12, Color(0.72, 0.78, 0.9)))
@@ -1575,7 +1613,7 @@ func _build_back_button() -> void:
 
 
 func _build_settings_popup() -> void:
-	_settings_popup = _make_center_panel("SettingsPopup", Vector2(480, 480))
+	_settings_popup = _make_center_panel("SettingsPopup", Vector2(480, 530))
 	_settings_popup.visible = false
 	_ui_root.add_child(_settings_popup)
 
@@ -1634,6 +1672,9 @@ func _build_settings_popup() -> void:
 	quality_row.add_child(performance_button)
 	_quality_buttons.append(performance_button)
 
+	var controls_button := _make_menu_button("CONTROLS", ACCENT_CYAN, 34)
+	controls_button.pressed.connect(_open_controls)
+	contents.add_child(controls_button)
 	var reset_button := _make_menu_button("RESET BEST TIMES", ACCENT_RED, 34)
 	reset_button.pressed.connect(_reset_records)
 	contents.add_child(reset_button)
@@ -1877,6 +1918,143 @@ func _on_unlock_all_toggled(enabled: bool) -> void:
 	_records.set_value("garage", "unlock_all", enabled)
 	_records.save(RECORDS_PATH)
 	_refresh_selection()
+
+func _on_controls_hint_toggled(enabled: bool) -> void:
+	show_controls_hint = enabled
+	_records.set_value("hud", "controls", enabled)
+	_records.save(RECORDS_PATH)
+	_apply_controls_hint()
+
+
+func _apply_controls_hint() -> void:
+	var hint := get_node_or_null("../HUD/ControlsLabel") as Label
+	if hint != null:
+		var parts: Array[String] = []
+		for entry in REBINDABLE_ACTIONS:
+			parts.append("%s %s" % [OS.get_keycode_string(_current_key(entry["action"])), entry["label"]])
+		parts.append("ARROWS / WASD STEER")
+		hint.text = "   |   ".join(parts)
+	for node_name in ["ControlsBackground", "ControlsLabel"]:
+		var item := get_node_or_null("../HUD/" + node_name) as CanvasItem
+		if item != null:
+			item.visible = show_controls_hint
+
+
+func _setup_key_bindings() -> void:
+	for entry in REBINDABLE_ACTIONS:
+		var action: String = entry["action"]
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		_bind_key(action, int(_records.get_value("controls", action, entry["key"])))
+
+
+func _bind_key(action: String, keycode: int) -> void:
+	InputMap.action_erase_events(action)
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	InputMap.action_add_event(action, event)
+
+
+func _current_key(action: String) -> int:
+	var events := InputMap.action_get_events(action)
+	if events.is_empty():
+		return KEY_NONE
+	return (events[0] as InputEventKey).keycode
+
+
+func _store_key(action: String, keycode: int) -> void:
+	_records.set_value("controls", action, keycode)
+	_bind_key(action, keycode)
+
+
+func _rebind(action: String, keycode: int) -> void:
+	# Taking a key that another action uses swaps the two.
+	var previous := _current_key(action)
+	for entry in REBINDABLE_ACTIONS:
+		var other: String = entry["action"]
+		if other != action and _current_key(other) == keycode:
+			_store_key(other, previous)
+	_store_key(action, keycode)
+	_records.save(RECORDS_PATH)
+	_refresh_binding_buttons()
+	_apply_controls_hint()
+
+
+func _reset_controls() -> void:
+	_waiting_action = ""
+	for entry in REBINDABLE_ACTIONS:
+		_store_key(entry["action"], int(entry["key"]))
+	_records.save(RECORDS_PATH)
+	_refresh_binding_buttons()
+	_apply_controls_hint()
+
+
+func _begin_rebind(action: String) -> void:
+	_waiting_action = action
+	_refresh_binding_buttons()
+
+
+func _refresh_binding_buttons() -> void:
+	for entry in REBINDABLE_ACTIONS:
+		var action: String = entry["action"]
+		var button := _binding_buttons.get(action) as Button
+		if button == null:
+			continue
+		button.text = "PRESS KEY" if _waiting_action == action else OS.get_keycode_string(_current_key(action))
+
+
+func _open_controls() -> void:
+	_settings_popup.visible = false
+	_controls_popup.visible = true
+
+
+func _close_controls() -> void:
+	_waiting_action = ""
+	_controls_popup.visible = false
+	_settings_popup.visible = true
+	_refresh_binding_buttons()
+
+
+func _build_controls_popup() -> void:
+	_controls_popup = _make_center_panel("ControlsPopup", Vector2(520, 500))
+	_controls_popup.visible = false
+	_ui_root.add_child(_controls_popup)
+
+	var contents := VBoxContainer.new()
+	contents.add_theme_constant_override("separation", 12)
+	_controls_popup.add_child(contents)
+	contents.add_child(_make_overlay_label("CONTROLS", 26, ACCENT_GOLD))
+
+	var controls_toggle := CheckButton.new()
+	controls_toggle.text = "SHOW CONTROLS IN RACE"
+	controls_toggle.button_pressed = show_controls_hint
+	controls_toggle.toggled.connect(_on_controls_hint_toggled)
+	contents.add_child(controls_toggle)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	contents.add_child(grid)
+	for entry in REBINDABLE_ACTIONS:
+		var action: String = entry["action"]
+		var name_label := _make_overlay_label(String(entry["label"]), 12, Color(0.68, 0.74, 0.86))
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(name_label)
+		var button := _make_menu_button("", ACCENT_CYAN, 32)
+		button.custom_minimum_size = Vector2(120, 32)
+		button.pressed.connect(_begin_rebind.bind(action))
+		grid.add_child(button)
+		_binding_buttons[action] = button
+
+	var reset_button := _make_menu_button("RESET CONTROLS", ACCENT_GOLD, 34)
+	reset_button.pressed.connect(_reset_controls)
+	contents.add_child(reset_button)
+
+	var close_button := _make_menu_button("BACK", ACCENT_CYAN, 40)
+	close_button.pressed.connect(_close_controls)
+	contents.add_child(close_button)
+	_refresh_binding_buttons()
 
 
 func _reset_records() -> void:
