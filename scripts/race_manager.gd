@@ -125,6 +125,7 @@ var _reward_drift_rp: int = 0
 var _reward_total_rp: int = 0
 
 var _settings_popup: PanelContainer
+var unlock_all_cars: bool = false
 var show_controls_hint: bool = false
 var _binding_buttons: Dictionary = {}
 var _waiting_action: String = ""
@@ -193,6 +194,7 @@ func _ready() -> void:
 	fullscreen = bool(_records.get_value("video", "fullscreen", false))
 	music_enabled = bool(_records.get_value("audio", "music", true))
 	sport_kit = bool(_records.get_value("garage", "sport_kit", false))
+	unlock_all_cars = bool(_records.get_value("garage", "unlock_all", false))
 	pursuit_enabled = bool(_records.get_value("race", "pursuit", true))
 	total_laps = int(_records.get_value("race", "laps", 3))
 	show_controls_hint = bool(_records.get_value("hud", "controls", false))
@@ -785,6 +787,8 @@ func _apply_selected_car() -> void:
 
 
 func _car_unlocked(model_id: int) -> bool:
+	if unlock_all_cars:
+		return true
 	return VehicleVisual.is_unlocked(model_id, respect_points)
 
 
@@ -1609,7 +1613,7 @@ func _build_back_button() -> void:
 
 
 func _build_settings_popup() -> void:
-	_settings_popup = _make_center_panel("SettingsPopup", Vector2(480, 490))
+	_settings_popup = _make_center_panel("SettingsPopup", Vector2(480, 530))
 	_settings_popup.visible = false
 	_ui_root.add_child(_settings_popup)
 
@@ -1617,6 +1621,11 @@ func _build_settings_popup() -> void:
 	contents.add_theme_constant_override("separation", 12)
 	_settings_popup.add_child(contents)
 	contents.add_child(_make_overlay_label("SETTINGS", 26, ACCENT_GOLD))
+	var unlock_toggle := CheckButton.new()
+	unlock_toggle.text = "UNLOCK ALL CARS (TEST)"
+	unlock_toggle.button_pressed = unlock_all_cars
+	unlock_toggle.toggled.connect(_on_unlock_all_toggled)
+	contents.add_child(unlock_toggle)
 
 	contents.add_child(_make_overlay_label("MASTER VOLUME", 12, Color(0.68, 0.74, 0.86)))
 	_volume_slider = HSlider.new()
@@ -1903,6 +1912,12 @@ func _on_music_toggled(enabled: bool) -> void:
 	_records.save(RECORDS_PATH)
 	_apply_audio_settings()
 
+
+func _on_unlock_all_toggled(enabled: bool) -> void:
+	unlock_all_cars = enabled
+	_records.set_value("garage", "unlock_all", enabled)
+	_records.save(RECORDS_PATH)
+	_refresh_selection()
 
 func _on_controls_hint_toggled(enabled: bool) -> void:
 	show_controls_hint = enabled
