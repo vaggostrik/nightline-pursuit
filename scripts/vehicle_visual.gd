@@ -113,6 +113,30 @@ const MODEL_SPECS: Array[Dictionary] = [
 		"wheel_z": 1.75,
 		"wheel_radius": 0.38,
 		"engine": "truck"
+	},
+	{
+		"name": "MERCEDES-BENZ A45 AMG",
+		"path": "res://assets/models/mercedes_benz_a45_amg_2018.glb",
+		"scale": Vector3(0.2, 0.2, 0.2),
+		"offset": Vector3(0.0, -0.69, 0.206),
+		"yaw": 0.0,
+		"dimensions": Vector3(1.9, 1.5, 4.7),
+		"wheel_x": 0.8,
+		"wheel_z": 1.4,
+		"wheel_radius": 0.35,
+		"engine": "inline4"
+	},
+	{
+		"name": "HYUNDAI i20 WRC",
+		"path": "res://assets/models/hyundai_i20_wrc.glb",
+		"scale": Vector3(1.0, 1.0, 1.0),
+		"offset": Vector3(0.0, -0.658, 0.094),
+		"yaw": 180.0,
+		"dimensions": Vector3(1.94, 1.77, 4.11),
+		"wheel_x": 0.81,
+		"wheel_z": 1.27,
+		"wheel_radius": 0.32,
+		"engine": "inline4"
 	}
 ]
 
@@ -131,6 +155,8 @@ const UNLOCK_RP: Dictionary = {
 	1: 0,     # Fiat Punto GT - starter
 	7: 500,   # Suzuki Swift
 	9: 1500,  # GMC Sierra work truck
+	10: 2000, # Mercedes-Benz A45 AMG
+	11: 1000, # Hyundai i20 WRC
 }
 
 var model_id: int = 1
