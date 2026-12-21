@@ -895,59 +895,127 @@ func _add_track_multimesh(
 	add_child(instance)
 
 
-func _build_forest() -> void:
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.14
-	trunk_mesh.bottom_radius = 0.2
-	trunk_mesh.height = 1.5
-	trunk_mesh.radial_segments = 6
-	var lower_mesh := CylinderMesh.new()
-	lower_mesh.top_radius = 0.0
-	lower_mesh.bottom_radius = 1.0
-	lower_mesh.height = 2.2
-	lower_mesh.radial_segments = 6
-	var upper_mesh := CylinderMesh.new()
-	upper_mesh.top_radius = 0.0
-	upper_mesh.bottom_radius = 0.72
-	upper_mesh.height = 1.8
-	upper_mesh.radial_segments = 6
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.28, 0.16, 0.09)
-	var needles_dark := StandardMaterial3D.new()
-	needles_dark.albedo_color = Color(0.1, 0.27, 0.15)
-	var needles_light := StandardMaterial3D.new()
-	needles_light.albedo_color = Color(0.17, 0.38, 0.2)
+const TREE_MODEL_PATH := "res://assets/models/mountain_trees.glb"
+## The GLB is a CC-BY 4.0 Sketchfab export (Jagobo). Its units make the trees
+## 15-50 m tall, so they are scaled to roadside pines about 10-20 m tall.
+const TREE_MODEL_SCALE := 0.4
+const TREE_VISIBILITY_RANGE := 400.0
+## Trunk and foliage meshes that share a base position in the GLB. A trunk
+## with an empty foliage name is a bare dead tree.
+const TREE_VARIANTS := [
+	["Object_4", "Object_6"],
+	["Object_8", "Object_10"],
+	["Object_14", "Object_16"],
+	["Object_18", "Object_20"],
+	["Object_24", "Object_26"],
+	["Object_28", "Object_30"],
+	["Object_32", "Object_34"],
+	["Object_12", ""],
+	["Object_22", ""],
+]
 
-	var trunk_transforms: Array[Transform3D] = []
-	var lower_transforms: Array[Transform3D] = []
-	var upper_transforms: Array[Transform3D] = []
-	var index := 0
+
+func _build_forest() -> void:
+	var tree_scene := load(TREE_MODEL_PATH) as PackedScene
+	if tree_scene == null:
+		push_warning("Mountain tree model is missing: %s" % TREE_MODEL_PATH)
+		return
+	var model := tree_scene.instantiate() as Node3D
+
+	# Each part is one GLB mesh, positioned so its variant's trunk base sits at the origin.
+	var parts: Array[Dictionary] = []
+	var variant_parts: Array[Array] = []
+	for variant in TREE_VARIANTS:
+		var trunk_mi := _find_mesh_instance(model, variant[0])
+		if trunk_mi == null:
+			continue
+		var trunk_bounds := _transformed_aabb(trunk_mi.mesh.get_aabb(), _relative_transform(trunk_mi, model))
+		var base := Vector3(trunk_bounds.get_center().x, trunk_bounds.position.y, trunk_bounds.get_center().z)
+		var indices: Array[int] = []
+		for mesh_name in variant:
+			var part_mi: MeshInstance3D = _find_mesh_instance(model, mesh_name) if mesh_name != "" else null
+			if part_mi == null:
+				continue
+			parts.append({
+				"mesh": part_mi.mesh,
+				"to_base": Transform3D(Basis.IDENTITY, -base) * _relative_transform(part_mi, model),
+				"transforms": [] as Array[Transform3D],
+			})
+			indices.append(parts.size() - 1)
+		variant_parts.append(indices)
+	model.free()
+	if variant_parts.is_empty():
+		return
+
+	var tree_index := 0
 	var course_distance := 60.0
 	while course_distance < COURSE_LENGTH - 40.0:
 		if not _is_in_tunnel(course_distance):
 			for side_index in range(2):
 				var side_sign := -1.0 if side_index == 0 else 1.0
-				var seed_a := absf(sin(float(index) * 12.9898 + side_index * 78.233))
-				var seed_b := absf(sin(float(index) * 39.3468 + side_index * 11.135))
-				var lateral := side_sign * (9.5 + seed_a * 13.0)
+				var seed_a := absf(sin(float(tree_index) * 12.9898 + side_index * 78.233))
+				var seed_b := absf(sin(float(tree_index) * 39.3468 + side_index * 11.135))
+				var seed_c := absf(sin(float(tree_index) * 91.7 + side_index * 3.1))
+				var lateral := side_sign * (12.0 + seed_a * 15.0)
 				var pose := get_course_transform(course_distance, lateral)
-				var base := Vector3(pose.origin.x, get_ground_height(pose.origin.x, pose.origin.z), pose.origin.z)
-				var tree_scale := 0.8 + seed_b * 0.55
-				trunk_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * tree_scale), base + Vector3.UP * 0.75 * tree_scale))
-				lower_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * tree_scale), base + Vector3.UP * 2.05 * tree_scale))
-				upper_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * tree_scale), base + Vector3.UP * 2.95 * tree_scale))
-				index += 1
+				var ground := Vector3(pose.origin.x, get_ground_height(pose.origin.x, pose.origin.z), pose.origin.z)
+				var tree_scale := TREE_MODEL_SCALE * (0.85 + seed_b * 0.3)
+				var placement := Transform3D(Basis(Vector3.UP, seed_c * TAU).scaled(Vector3.ONE * tree_scale), ground)
+				var variant: int = int(seed_c * variant_parts.size() * 0.999)
+				for part_index in variant_parts[variant]:
+					var part_transforms: Array[Transform3D] = parts[part_index]["transforms"]
+					part_transforms.append(placement * parts[part_index]["to_base"])
+				tree_index += 1
 		course_distance += 15.0
 
-	_add_forest_part("ForestTrunks", trunk_mesh, bark, trunk_transforms)
-	_add_forest_part("ForestLowerCanopy", lower_mesh, needles_dark, lower_transforms)
-	_add_forest_part("ForestUpperCanopy", upper_mesh, needles_light, upper_transforms)
+	for part_index in range(parts.size()):
+		var part_transforms: Array[Transform3D] = parts[part_index]["transforms"]
+		if part_transforms.is_empty():
+			continue
+		var instance := _make_tree_multimesh(parts[part_index]["mesh"], part_transforms)
+		instance.name = "MountainTrees%d" % part_index
+		add_child(instance)
 
 
-func _add_forest_part(node_name: String, mesh: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
-	var instance := _make_multimesh_instance(node_name, mesh, material, transforms)
+func _find_mesh_instance(root: Node, mesh_name: String) -> MeshInstance3D:
+	for node in root.find_children(mesh_name, "MeshInstance3D", true, false):
+		return node as MeshInstance3D
+	return null
+
+
+## Transform from a mesh's local space to the model root, including every
+## node transform on the way (the root's own transform is included).
+func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
+	var result := Transform3D.IDENTITY
+	var current: Node = node
+	while current is Node3D:
+		result = (current as Node3D).transform * result
+		if current == root:
+			break
+		current = current.get_parent()
+	return result
+
+
+func _transformed_aabb(bounds: AABB, transform: Transform3D) -> AABB:
+	var result := AABB(transform * bounds.get_endpoint(0), Vector3.ZERO)
+	for corner in range(1, 8):
+		result = result.expand(transform * bounds.get_endpoint(corner))
+	return result
+
+
+func _make_tree_multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance3D:
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multimesh.set_instance_transform(index, transforms[index])
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_end = TREE_VISIBILITY_RANGE
 	instance.add_to_group("track_pines")
-	add_child(instance)
+	return instance
 
 
 func _make_multimesh_instance(node_name: String, mesh: Mesh, material: Material, transforms: Array[Transform3D]) -> MultiMeshInstance3D:
