@@ -1214,7 +1214,7 @@ func _activate_title_menu(index: int) -> void:
 
 
 func _build_credits_panel() -> void:
-	_credits_popup = _make_center_panel("CreditsPopup", Vector2(520, 330))
+	_credits_popup = _make_center_panel("CreditsPopup", Vector2(520, 370))
 	_credits_popup.visible = false
 	_ui_root.add_child(_credits_popup)
 
@@ -1234,6 +1234,10 @@ func _build_credits_panel() -> void:
 	))
 	contents.add_child(_make_overlay_label(
 		"Soundtrack: menu.ogg / race.ogg",
+		12, Color(0.72, 0.78, 0.9)
+	))
+	contents.add_child(_make_overlay_label(
+		"Mountain trees: Jagobo (Sketchfab), CC BY 4.0",
 		12, Color(0.72, 0.78, 0.9)
 	))
 	contents.add_child(_make_overlay_label("Made with Godot 4", 12, Color(0.72, 0.78, 0.9)))
