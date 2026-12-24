@@ -206,6 +206,8 @@ func _physics_process(delta: float) -> void:
 		angular_velocity = Vector3.ZERO
 
 	_update_particles()
+	if not garage_view:
+		_update_follow_camera(delta)
 	sound_manager.set_vehicle_state(speed_kmh, throttle, _is_drifting, _is_boosting, _is_braking)
 	_hud_accumulator += delta
 	if _hud_accumulator >= 0.08:
@@ -218,7 +220,11 @@ func _process(delta: float) -> void:
 	_camera_time += delta
 	if garage_view:
 		_update_garage_camera(delta)
-		return
+
+
+## The follow camera runs in the physics step, next to the car it follows, so both
+## move on the same tick. Updating it per rendered frame made the close view judder.
+func _update_follow_camera(delta: float) -> void:
 	var yaw_basis := Basis(Vector3.UP, rotation.y)
 	var shake := sin(_camera_time * 39.0) * 0.055 if _is_boosting else 0.0
 	var look_ahead := Vector3(linear_velocity.x, 0.0, linear_velocity.z) * 0.16
