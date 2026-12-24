@@ -4,7 +4,11 @@ extends VehicleBody3D
 @export var max_engine_force: float = 2800.0
 @export var reverse_engine_force: float = 1600.0
 @export var nitro_force_multiplier: float = 1.65
-@export var max_steering_angle: float = 0.48
+@export var max_steering_angle: float = 0.55
+@export var max_speed_kmh: float = 220.0
+## Below these wheel grip values (1.0 = full grip) ABS and traction control act.
+@export var abs_grip_threshold: float = 0.7
+@export var traction_grip_threshold: float = 0.6
 @export var steering_response: float = 3.5
 @export var camera_follow_speed: float = 5.0
 @export var nitro_capacity: float = 100.0
@@ -18,6 +22,13 @@ extends VehicleBody3D
 @onready var drift_arena: DriftArena = get_node("../DriftArena")
 @onready var sound_manager: SoundManager = get_node("../SoundManager")
 @onready var nitro_bar: ProgressBar = get_node("../HUD/NitroBar")
+@onready var _all_wheels: Array[VehicleWheel3D] = [
+	get_node("FrontLeftWheel") as VehicleWheel3D,
+	get_node("FrontRightWheel") as VehicleWheel3D,
+	get_node("RearLeftWheel") as VehicleWheel3D,
+	get_node("RearRightWheel") as VehicleWheel3D,
+]
+@onready var _rear_wheels: Array[VehicleWheel3D] = [_all_wheels[2], _all_wheels[3]]
 @onready var rear_wheels: Array[VehicleWheel3D] = [
 	$RearLeftWheel,
 	$RearRightWheel
@@ -167,6 +178,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		engine_force = 0.0
 		brake = 3.0
+
+	# Top speed, traction control (not while drifting) and ABS (only while braking).
+	if controls_enabled and throttle > 0.0 and speed_kmh >= max_speed_kmh:
+		engine_force = 0.0
+	elif not _finish_locked and throttle > 0.0 and not _is_drifting and not _is_braking:
+		engine_force = _traction_limited(engine_force)
+	if _is_braking:
+		brake = _abs_limited(brake)
 
 	var speed_steer_factor := clampf(1.0 - speed_kmh / 210.0, 0.42, 1.0)
 	var steer_rate := steering_response * (1.6 if absf(steer_input) < 0.05 else 1.0)
@@ -617,6 +636,20 @@ func _hide_prototype_meshes() -> void:
 			var visual := get_node_or_null("%s/%s" % [wheel_name, visual_name]) as GeometryInstance3D
 			if visual != null:
 				visual.visible = false
+
+
+func _traction_limited(force: float) -> float:
+	var grip := minf(_rear_wheels[0].get_skidinfo(), _rear_wheels[1].get_skidinfo())
+	if grip >= traction_grip_threshold:
+		return force
+	return force * clampf(grip / traction_grip_threshold, 0.25, 1.0)
+
+
+func _abs_limited(requested: float) -> float:
+	for wheel in _all_wheels:
+		if wheel.get_skidinfo() < abs_grip_threshold:
+			return requested * 0.25
+	return requested
 
 
 func _get_throttle_input() -> float:
