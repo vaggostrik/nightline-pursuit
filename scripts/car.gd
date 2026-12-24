@@ -9,6 +9,8 @@ extends VehicleBody3D
 ## Below these wheel grip values (1.0 = full grip) ABS and traction control act.
 @export var abs_grip_threshold: float = 0.7
 @export var traction_grip_threshold: float = 0.6
+## Traction control stays off below this speed so pull-away from a standstill is not cut.
+@export var traction_control_min_kmh: float = 25.0
 @export var steering_response: float = 3.5
 @export var camera_follow_speed: float = 5.0
 @export var nitro_capacity: float = 100.0
@@ -182,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	# Top speed, traction control (not while drifting) and ABS (only while braking).
 	if controls_enabled and throttle > 0.0 and speed_kmh >= max_speed_kmh:
 		engine_force = 0.0
-	elif not _finish_locked and throttle > 0.0 and not _is_drifting and not _is_braking:
+	elif not _finish_locked and throttle > 0.0 and not _is_drifting and not _is_braking and speed_kmh >= traction_control_min_kmh:
 		engine_force = _traction_limited(engine_force)
 	if _is_braking:
 		brake = _abs_limited(brake)
