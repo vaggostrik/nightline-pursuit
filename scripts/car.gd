@@ -94,7 +94,7 @@ const GARAGE_LOOK_HEIGHT: float = -0.25
 const CAMERA_PRESETS: Array[Vector3] = [
 	Vector3(0.0, 3.4, 7.0),
 	Vector3(0.0, 2.4, 6.0),
-	Vector3(0.0, 1.15, -0.3)
+	Vector3(0.0, 1.15, -1.6)
 ]
 
 
