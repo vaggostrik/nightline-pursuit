@@ -276,6 +276,9 @@ func set_garage_stage(enabled: bool) -> void:
 		_garage_stage.visible = enabled
 	if track_builder != null:
 		track_builder.set_garage_mode(enabled)
+		# The garage stage sits where the car is, so hide the course around it:
+		# barriers, pillars and road would otherwise cut through the car.
+		track_builder.visible = not enabled
 	if not enabled:
 		_garage_spin = 0.0
 		if _vehicle_visual != null:
