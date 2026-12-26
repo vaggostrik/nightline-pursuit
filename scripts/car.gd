@@ -13,6 +13,8 @@ extends VehicleBody3D
 @export var traction_control_min_kmh: float = 25.0
 @export var steering_response: float = 3.5
 @export var camera_follow_speed: float = 5.0
+## Seconds of full throttle at (almost) standstill before the car is put back on the road.
+@export var stuck_rescue_seconds: float = 3.0
 @export var nitro_capacity: float = 100.0
 @export var nitro_drain_per_second: float = 32.0
 @export var drift_charge_per_second: float = 24.0
@@ -50,6 +52,7 @@ var controls_enabled: bool = false
 var _finish_locked: bool = false
 var _steering_input: float = 0.0
 var _course_distance: float = 0.0
+var _stuck_time: float = 0.0
 var _base_rear_grip: float = 1.35
 var _headlights_on: bool = false
 var _is_drifting: bool = false
@@ -205,6 +208,14 @@ func _physics_process(delta: float) -> void:
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 
+	# Wedged against the barrier with the throttle held: put the car back on the road.
+	if controls_enabled and not _finish_locked and not garage_view and throttle > 0.5 and speed_kmh < 2.0:
+		_stuck_time += delta
+		if _stuck_time >= stuck_rescue_seconds:
+			_stuck_time = 0.0
+			_reset_upright()
+	else:
+		_stuck_time = 0.0
 	_update_particles()
 	if not garage_view:
 		_update_follow_camera(delta)
@@ -672,10 +683,27 @@ func _get_steering_input() -> float:
 	return float(left) - float(right)
 
 
+func _nearest_road_distance() -> float:
+	var best_distance := _course_distance
+	var best_squared := INF
+	var sample := 0.0
+	while sample < 1000.0:
+		var point: Vector3 = track_builder.get_course_transform(sample).origin
+		var squared := Vector2(point.x - global_position.x, point.z - global_position.z).length_squared()
+		if squared < best_squared:
+			best_squared = squared
+			best_distance = sample
+		sample += 5.0
+	return best_distance
+
+
 func _reset_upright() -> void:
 	if theme_manager.drift_mode:
 		reset_for_drift()
 		return
+	# Use the road point nearest the car. _course_distance does not wrap on later laps,
+	# so reusing it would put the car at the end of the course.
+	_course_distance = _nearest_road_distance()
 	var recovery_transform := track_builder.get_course_transform(_course_distance)
 	var forward := -recovery_transform.basis.z
 	var flat_forward := Vector3(forward.x, 0.0, forward.z).normalized()
