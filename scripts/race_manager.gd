@@ -741,6 +741,9 @@ func _select_course_mode(use_drift_arena: bool) -> void:
 	for rival in _rivals:
 		var ghost: GhostCar = rival["car"]
 		ghost.visible = false
+	var crowd := get_node_or_null("../Crowd") as Node3D
+	if crowd != null:
+		crowd.visible = not use_drift_arena
 	if use_drift_arena:
 		player.reset_for_drift()
 	else:
