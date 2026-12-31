@@ -16,6 +16,11 @@ const TERRAIN_STAMP_RADIUS: float = 110.0
 const TERRAIN_BLEND_START: float = 8.0
 const TERRAIN_BLEND_END: float = 100.0
 const TERRAIN_MOUNTAIN_HEIGHT: float = 110.0
+## Road banking: tilt into corners. Slope = gain * curvature, capped at ROAD_BANK_MAX.
+const ROAD_BANK_GAIN: float = 3.0
+const ROAD_BANK_MAX: float = 0.08
+## How far the lowest road edge can drop below the centre line (used by the terrain stamp).
+const ROAD_BANK_EDGE_DROP: float = 7.0 * ROAD_BANK_MAX
 const TERRAIN_SAMPLE_STEP: float = 6.0
 
 @export var road_width: float = 14.0
@@ -232,10 +237,11 @@ func _build_puddles() -> void:
 	rng.seed = 19
 	for index in range(70):
 		var distance := rng.randf_range(30.0, route_curve.get_baked_length() - 30.0)
+		var lateral := rng.randf_range(-3.6, 3.6)
 		var center := _road_surface_point(route_curve.sample_baked(distance, true))
 		var side := _road_side(route_curve, distance)
 		var forward := _curve_tangent(distance)
-		center += side * rng.randf_range(-3.6, 3.6)
+		center += side * lateral + _road_bank_offset(route_curve, distance, lateral)
 		center.y += 0.012
 		var radius := rng.randf_range(0.7, 1.7)
 		for segment in range(12):
@@ -324,7 +330,7 @@ func _make_reflection_ribbon(lane_offset: float, color: Color) -> MeshInstance3D
 func _reflection_point(distance: float, lane_offset: float) -> Vector3:
 	var center := _road_surface_point(route_curve.sample_baked(distance, true))
 	var side := _road_side(route_curve, distance)
-	return center + side * lane_offset + Vector3.UP * 0.012
+	return center + side * lane_offset + _road_bank_offset(route_curve, distance, lane_offset) + Vector3.UP * 0.012
 
 
 func _build_terrain() -> void:
@@ -391,7 +397,7 @@ func _build_terrain() -> void:
 					nearest[index] = distance
 					target_heights[index] = target_y
 				if distance < TERRAIN_CELL:
-					road_floor[index] = minf(road_floor[index], point.y)
+					road_floor[index] = minf(road_floor[index], point.y - ROAD_BANK_EDGE_DROP)
 		sample_distance += TERRAIN_SAMPLE_STEP
 
 	_terrain_heights = PackedFloat32Array()
@@ -510,7 +516,7 @@ func _build_curbs() -> void:
 		var side := _road_side(route_curve, distance)
 		for side_index in range(2):
 			var side_sign := -1.0 if side_index == 0 else 1.0
-			var curb_position := point + side * (side_sign * 6.62)
+			var curb_position := point + side * (side_sign * 6.62) + _road_bank_offset(route_curve, distance, side_sign * 6.62)
 			curb_position.y += 0.33
 			var transform := Transform3D(basis, curb_position)
 			if segment_index % 2 == 0:
@@ -564,7 +570,7 @@ func _build_guardrails() -> void:
 		var side := _road_side(route_curve, distance)
 		for side_index in range(2):
 			var side_sign := -1.0 if side_index == 0 else 1.0
-			var rail_position := center + side * (side_sign * 7.55)
+			var rail_position := center + side * (side_sign * 7.55) + _road_bank_offset(route_curve, distance, side_sign * 7.55)
 			rail_position.y += 0.73
 			post_transforms.append(Transform3D(basis, rail_position))
 
@@ -584,7 +590,7 @@ func _build_guardrails() -> void:
 		var guard_side := _road_side(route_curve, guard_distance)
 		for side_index in range(2):
 			var side_sign := -1.0 if side_index == 0 else 1.0
-			var guard_position := guard_center + guard_side * (side_sign * 7.55)
+			var guard_position := guard_center + guard_side * (side_sign * 7.55) + _road_bank_offset(route_curve, guard_distance, side_sign * 7.55)
 			guard_position.y += 0.55
 			var guard_collision := CollisionShape3D.new()
 			guard_collision.shape = rail_shape
@@ -638,7 +644,7 @@ func _build_guardrail_ribbons() -> void:
 func _guardrail_point(distance: float, side_sign: float, height: float) -> Vector3:
 	var center := route_curve.sample_baked(distance, true)
 	var side := _road_side(route_curve, distance)
-	var point := center + side * (side_sign * 7.55)
+	var point := center + side * (side_sign * 7.55) + _road_bank_offset(route_curve, distance, side_sign * 7.55)
 	point.y += height
 	return point
 
@@ -698,10 +704,11 @@ func _make_road_mesh(curve: Curve3D) -> ArrayMesh:
 		var end_point := _road_surface_point(curve.sample_baked(end_offset, true))
 		var start_side := _road_side(curve, start_offset)
 		var end_side := _road_side(curve, end_offset)
-		var start_left := start_point - start_side * (road_width * 0.5)
-		var start_right := start_point + start_side * (road_width * 0.5)
-		var end_left := end_point - end_side * (road_width * 0.5)
-		var end_right := end_point + end_side * (road_width * 0.5)
+		var half_width := road_width * 0.5
+		var start_left := start_point - start_side * half_width + _road_bank_offset(curve, start_offset, -half_width)
+		var start_right := start_point + start_side * half_width + _road_bank_offset(curve, start_offset, half_width)
+		var end_left := end_point - end_side * half_width + _road_bank_offset(curve, end_offset, -half_width)
+		var end_right := end_point + end_side * half_width + _road_bank_offset(curve, end_offset, half_width)
 		var bottom_start_left := start_left - Vector3.UP * 0.5
 		var bottom_start_right := start_right - Vector3.UP * 0.5
 		var bottom_end_left := end_left - Vector3.UP * 0.5
@@ -1173,6 +1180,8 @@ func get_course_transform(distance: float, lane_offset: float = 0.0) -> Transfor
 	var tangent := _course_tangent(clamped_distance)
 	var side := tangent.cross(Vector3.UP).normalized()
 	position += side * lane_offset
+	var route_offset := clampf(clamped_distance - STRAIGHT_LENGTH, 0.0, route_curve.get_baked_length())
+	position += _road_bank_offset(route_curve, route_offset, lane_offset)
 	position.y += 0.9
 	return Transform3D(Basis.looking_at(tangent, Vector3.UP), position)
 
@@ -1234,8 +1243,8 @@ func _add_ribbon(
 	end_point.y += height_offset
 	var start_side := _road_side(curve, start_offset)
 	var end_side := _road_side(curve, end_offset)
-	var start_center := start_point + start_side * side_offset
-	var end_center := end_point + end_side * side_offset
+	var start_center := start_point + start_side * side_offset + _road_bank_offset(curve, start_offset, side_offset)
+	var end_center := end_point + end_side * side_offset + _road_bank_offset(curve, end_offset, side_offset)
 	_add_quad(
 		surface,
 		start_center - start_side * (width * 0.5),
@@ -1281,6 +1290,29 @@ func _add_road_quad(
 	surface.add_vertex(end_right)
 	surface.set_uv(Vector2(0.0, end_v))
 	surface.add_vertex(end_left)
+
+
+## Height offset for a point `lateral` metres to the side of the centre line.
+## Inner edge lower, outer edge higher, so the road banks into the corner.
+func _road_bank_offset(curve: Curve3D, offset: float, lateral: float) -> Vector3:
+	return Vector3.UP * (-lateral * _road_bank(curve, offset))
+
+
+## Signed slope of the road cross-section at `offset` (positive: inside of the turn is +side).
+func _road_bank(curve: Curve3D, offset: float) -> float:
+	var length := curve.get_baked_length()
+	var before_offset := maxf(offset - 8.0, 0.0)
+	var after_offset := minf(offset + 8.0, length)
+	var span := after_offset - before_offset
+	if span <= 0.0:
+		return 0.0
+	var p0 := curve.sample_baked(before_offset, true)
+	var p1 := curve.sample_baked(offset, true)
+	var p2 := curve.sample_baked(after_offset, true)
+	var d1 := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
+	var d2 := Vector3(p2.x - p1.x, 0.0, p2.z - p1.z).normalized()
+	var turn := (d2 - d1).dot(_road_side(curve, offset)) / (span * 0.5)
+	return clampf(turn * ROAD_BANK_GAIN, -ROAD_BANK_MAX, ROAD_BANK_MAX)
 
 
 func _road_side(curve: Curve3D, offset: float) -> Vector3:
