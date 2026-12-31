@@ -289,6 +289,9 @@ func _build_palms() -> void:
 ## the old box towers (22–88 m tall, 14–26 m wide).
 const CITY_MODEL_DIR := "res://assets/city/kenney_commercial/GLB format/"
 const CITY_MODEL_SCALE: float = 10.0
+const CITY_AWNING_PATH := "res://assets/city/kenney_commercial/GLB format/detail-awning-wide.glb"
+## Height of the awning above the street, in model units (2.5 m at 10 m per unit).
+const CITY_AWNING_HEIGHT: float = 0.25
 const CITY_MODELS: Array = [
 	{"file": "building-skyscraper-b.glb", "size": Vector3(1.36, 4.48, 1.36)},
 	{"file": "building-skyscraper-d.glb", "size": Vector3(1.28, 5.47, 1.39)},
@@ -301,20 +304,12 @@ const CITY_MODELS: Array = [
 
 func _build_city() -> void:
 	var building_meshes := _load_city_meshes()
-	var window_mesh := BoxMesh.new()
-	window_mesh.size = Vector3.ONE
-	var window_material := StandardMaterial3D.new()
-	window_material.albedo_color = Color(0.62, 0.3, 1.0)
-	window_material.emission_enabled = true
-	window_material.emission = Color(0.45, 0.13, 1.0)
-	window_material.emission_energy_multiplier = 1.3
+	var awning_mesh := _load_detail_mesh(CITY_AWNING_PATH)
 	var building_transforms: Array = []
 	for _model in CITY_MODELS:
 		var bucket: Array[Transform3D] = []
 		building_transforms.append(bucket)
-	var window_transforms: Array[Transform3D] = []
-	var cyan_sign_transforms: Array[Transform3D] = []
-	var magenta_sign_transforms: Array[Transform3D] = []
+	var awning_transforms: Array[Transform3D] = []
 
 	var distance := 120.0
 	var building_index := 0
@@ -337,33 +332,18 @@ func _build_city() -> void:
 					Vector3(pose.origin.x, base_y, pose.origin.z)
 				)
 			)
+			# Street-level awning on the road-facing wall, kitbashed onto the building
+			# model. Its width runs along the street and it projects toward the road.
 			var toward_road: float = -signf(side_offset)
-			for row in range(5):
-				for column in range(4):
-					var local_window := Vector3(
-						toward_road * (width * 0.5 + 0.07),
-						height * (0.16 + float(row) * 0.17),
-						(float(column) - 1.5) * depth * 0.2
-					)
-					var window_position := Vector3(pose.origin.x, base_y, pose.origin.z) + building_basis * local_window
-					var window_scale := Vector3(0.1, height * 0.07, depth * 0.12)
-					window_transforms.append(
-						Transform3D(building_basis.scaled(window_scale), window_position)
-					)
-
-			var sign_local := Vector3(
-				toward_road * (width * 0.5 + 0.1),
-				height * 0.62,
-				depth * 0.3
+			var awning_yaw: float = PI * 0.5 if toward_road > 0.0 else -PI * 0.5
+			var awning_basis := building_basis * Basis(Vector3.UP, awning_yaw)
+			var awning_local := Vector3(toward_road * (width * 0.5 + 0.1), CITY_AWNING_HEIGHT, 0.0)
+			awning_transforms.append(
+				Transform3D(
+					awning_basis.scaled(Vector3.ONE * CITY_MODEL_SCALE),
+					Vector3(pose.origin.x, base_y, pose.origin.z) + building_basis * awning_local
+				)
 			)
-			var sign_transform := Transform3D(
-				building_basis.scaled(Vector3(0.12, height * 0.5, 0.9)),
-				Vector3(pose.origin.x, base_y, pose.origin.z) + building_basis * sign_local
-			)
-			if building_index % 2 == 0:
-				cyan_sign_transforms.append(sign_transform)
-			else:
-				magenta_sign_transforms.append(sign_transform)
 			building_index += 1
 		distance += 110.0
 
@@ -377,9 +357,8 @@ func _build_city() -> void:
 			null,
 			building_transforms[model_index] as Array[Transform3D]
 		)
-	_add_multimesh("NeonWindows", window_mesh, window_material, window_transforms)
-	_add_multimesh("NeonSignsCyan", window_mesh, _make_neon_material(Color(0.05, 0.9, 1.0)), cyan_sign_transforms)
-	_add_multimesh("NeonSignsMagenta", window_mesh, _make_neon_material(Color(1.0, 0.12, 0.7)), magenta_sign_transforms)
+	if awning_mesh != null:
+		_add_multimesh("CityAwnings", awning_mesh, null, awning_transforms)
 
 	var lamp_mesh := CylinderMesh.new()
 	lamp_mesh.top_radius = 0.07
@@ -524,6 +503,18 @@ func _add_multimesh(
 
 ## One mesh per CITY_MODELS entry, in the same order. A failed load leaves a
 ## null slot, which _build_city skips instead of aborting the theme.
+func _load_detail_mesh(path: String) -> Mesh:
+	var scene := load(path) as PackedScene
+	if scene == null:
+		push_warning("Track city: could not load %s" % path)
+		return null
+	var instance := scene.instantiate()
+	var mesh_node := _find_first_mesh(instance)
+	var mesh: Mesh = mesh_node.mesh if mesh_node != null else null
+	instance.free()
+	return mesh
+
+
 func _load_city_meshes() -> Array[Mesh]:
 	var meshes: Array[Mesh] = []
 	for model in CITY_MODELS:
