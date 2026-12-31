@@ -17,6 +17,8 @@ const THEME_NAMES: Array[String] = [
 @onready var weather: Weather = get_node("../Weather")
 
 var active_theme_id: int = 2
+# Sky-driven ambient energy per stage (image-based light from the panorama).
+const HDRI_AMBIENT_ENERGY := {1: 1.2, 2: 4.0, 3: 1.2}
 var drift_mode: bool = false
 var _theme_scenery: Node3D
 
@@ -122,8 +124,16 @@ func apply_theme(theme_id: int, notify: bool = true) -> void:
 			sun.rotation_degrees = Vector3(-35.0, -20.0, 0.0)
 			ground_material.albedo_color = Color(0.27, 0.3, 0.23)
 
+	# Image-based lighting on every stage: a generated panorama is the backdrop
+	# and also drives the ambient light, so the scene is lit by its own sky.
+	var panorama_script = preload("res://scripts/night_panorama.gd")
+	var panorama_sky := PanoramaSkyMaterial.new()
+	panorama_sky.panorama = panorama_script.texture(active_theme_id)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 1.0
+	environment.ambient_light_energy = HDRI_AMBIENT_ENERGY[active_theme_id]
 	var sky := Sky.new()
-	sky.sky_material = sky_material
+	sky.sky_material = panorama_sky
 	environment.sky = sky
 	sun.shadow_enabled = false
 	ground.material_override = ground_material
