@@ -15,6 +15,7 @@ const TERRAIN_MAX_Z: float = 220.0
 const TERRAIN_STAMP_RADIUS: float = 110.0
 const TERRAIN_BLEND_START: float = 8.0
 const TERRAIN_BLEND_END: float = 100.0
+const TERRAIN_MOUNTAIN_HEIGHT: float = 110.0
 const TERRAIN_SAMPLE_STEP: float = 6.0
 
 @export var road_width: float = 14.0
@@ -335,15 +336,32 @@ func _build_terrain() -> void:
 	_terrain_rows = ceili((TERRAIN_MAX_Z - TERRAIN_MIN_Z) / TERRAIN_CELL) + 1
 	var count := _terrain_cols * _terrain_rows
 
+	# Mountain ridges: ridged noise, only where a slow mask says there are
+	# mountains. It shapes the far field only; the road stamp still rules near
+	# the asphalt because the stamp takes the max of the two.
+	var ridge_noise := FastNoiseLite.new()
+	ridge_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridge_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridge_noise.frequency = 0.0031
+	ridge_noise.fractal_octaves = 4
+	ridge_noise.seed = 7
+	var mask_noise := FastNoiseLite.new()
+	mask_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	mask_noise.frequency = 0.0011
+	mask_noise.seed = 11
+
 	var far_heights := PackedFloat32Array()
 	far_heights.resize(count)
 	for row in range(_terrain_rows):
 		for col in range(_terrain_cols):
-			var noise_value := _terrain_noise.get_noise_2d(
-				TERRAIN_MIN_X + col * TERRAIN_CELL,
-				TERRAIN_MIN_Z + row * TERRAIN_CELL
-			) * 0.5 + 0.5
-			far_heights[row * _terrain_cols + col] = maxf(-0.8, pow(noise_value, 1.8) * 85.0 - 6.0)
+			var world_x := TERRAIN_MIN_X + col * TERRAIN_CELL
+			var world_z := TERRAIN_MIN_Z + row * TERRAIN_CELL
+			var noise_value := _terrain_noise.get_noise_2d(world_x, world_z) * 0.5 + 0.5
+			var hills := pow(noise_value, 1.8) * 85.0 - 6.0
+			var ridge := clampf(ridge_noise.get_noise_2d(world_x, world_z) * 0.5 + 0.5, 0.0, 1.0)
+			var mountain_mask := smoothstep(0.5, 0.72, mask_noise.get_noise_2d(world_x, world_z) * 0.5 + 0.5)
+			var peaks := pow(ridge, 2.2) * mountain_mask * TERRAIN_MOUNTAIN_HEIGHT
+			far_heights[row * _terrain_cols + col] = maxf(-0.8, hills + peaks)
 
 	var nearest := PackedFloat32Array()
 	nearest.resize(count)
