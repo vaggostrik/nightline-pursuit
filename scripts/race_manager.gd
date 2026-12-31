@@ -175,8 +175,15 @@ var _cinematic_layer: CanvasLayer
 var _cinematic_menu_active: bool = false
 
 
+var _road_mirror: Node3D
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_road_mirror = preload("res://scripts/road_mirror.gd").new()
+	_road_mirror.name = "RoadMirror"
+	add_child(_road_mirror)
+	_road_mirror.setup(track, player)
 	_records.load(RECORDS_PATH)
 	_setup_key_bindings()
 	var profile := Progression.load_profile()
@@ -321,6 +328,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _road_mirror != null:
+		_road_mirror.wanted = quality_mode and theme_manager.active_theme_id == 2 and not _drift_mode and _menu_state != STATE_GARAGE
 	if get_tree().paused:
 		return
 	if _race_started and not _race_finished:

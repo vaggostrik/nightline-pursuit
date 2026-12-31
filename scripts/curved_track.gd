@@ -27,6 +27,7 @@ const TERRAIN_SAMPLE_STEP: float = 6.0
 
 var route_curve: Curve3D
 var _road_material: StandardMaterial3D
+var _road_instance: MeshInstance3D
 var _edge_material: StandardMaterial3D
 var _center_material: StandardMaterial3D
 var _bridge_material: StandardMaterial3D
@@ -198,6 +199,7 @@ func _scale_curve(source: Curve3D, factor: float) -> Curve3D:
 func _build_curved_road() -> void:
 	var road_mesh := _make_road_mesh(route_curve)
 	var road_instance := MeshInstance3D.new()
+	_road_instance = road_instance
 	road_instance.name = "ThreeKilometerRoadMesh"
 	road_instance.mesh = road_mesh
 	road_instance.material_override = _road_material
