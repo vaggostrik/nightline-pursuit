@@ -85,7 +85,8 @@ func _create_materials() -> void:
 	_curb_a_material.albedo_color = Color(0.9, 0.93, 0.96, 1.0)
 	_curb_a_material.roughness = 0.82
 	_curb_b_material = StandardMaterial3D.new()
-	_curb_b_material.albedo_color = Color(0.14, 0.58, 0.82, 1.0)
+	# Realistic night: muted red kerb, like a real city road, not a cyan neon strip.
+	_curb_b_material.albedo_color = Color(0.5, 0.15, 0.13, 1.0)
 	_curb_b_material.roughness = 0.82
 
 
@@ -279,8 +280,9 @@ func _make_puddle_reflection_texture() -> ImageTexture:
 
 func _build_neon_reflections() -> void:
 	# Fake wet-road reflections: glowing ribbons inside the lane edges.
-	_reflection_left = _make_reflection_ribbon(-5.9, Color(0.06, 0.85, 1.0))
-	_reflection_right = _make_reflection_ribbon(5.9, Color(1.0, 0.1, 0.72))
+	# Realistic night: wet-road sheen in cool neutral tones instead of arcade neon.
+	_reflection_left = _make_reflection_ribbon(-5.9, Color(0.55, 0.68, 0.8))
+	_reflection_right = _make_reflection_ribbon(5.9, Color(0.62, 0.66, 0.72))
 	_reflection_left.visible = false
 	_reflection_right.visible = false
 
@@ -306,7 +308,7 @@ func _make_reflection_ribbon(lane_offset: float, color: Color) -> MeshInstance3D
 	material.albedo_color = Color(color, 0.22)
 	material.emission_enabled = true
 	material.emission = color
-	material.emission_energy_multiplier = 0.6
+	material.emission_energy_multiplier = 0.25
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var instance := MeshInstance3D.new()
@@ -754,10 +756,11 @@ func apply_theme(theme_id: int) -> void:
 		center_color = Color(1.0, 0.78, 0.18, 1.0)
 		road_roughness = 0.72
 	elif theme_id == 2:
-		road_color = Color(0.22, 0.23, 0.26, 1.0)
-		edge_color = Color(0.05, 0.88, 1.0, 1.0)
-		center_color = Color(1.0, 0.13, 0.66, 1.0)
-		road_roughness = 0.32
+		# Realistic night: wet asphalt, muted paint, no neon glow.
+		road_color = Color(0.2, 0.21, 0.23, 1.0)
+		edge_color = Color(0.62, 0.64, 0.62, 1.0)
+		center_color = Color(0.78, 0.62, 0.28, 1.0)
+		road_roughness = 0.4
 	elif theme_id == 3:
 		road_color = Color(0.2, 0.2, 0.22, 1.0)
 		edge_color = Color(0.9, 0.9, 0.84, 1.0)
@@ -767,11 +770,11 @@ func apply_theme(theme_id: int) -> void:
 	if theme_id == 1:
 		_guardrail_material.albedo_color = Color(0.68, 0.8, 0.84, 1.0)
 	elif theme_id == 2:
-		_guardrail_material.albedo_color = Color(0.08, 0.62, 0.78, 1.0)
+		_guardrail_material.albedo_color = Color(0.4, 0.44, 0.48, 1.0)
 
-	_set_surface_style(_road_material, road_color, road_roughness, theme_id == 2)
-	_set_surface_style(_edge_material, edge_color, 0.8, theme_id == 2)
-	_set_surface_style(_center_material, center_color, 0.8, theme_id == 2)
+	_set_surface_style(_road_material, road_color, road_roughness, false)
+	_set_surface_style(_edge_material, edge_color, 0.8, false)
+	_set_surface_style(_center_material, center_color, 0.8, false)
 	# Wet night asphalt: glossy, slightly metallic so it catches the neon light.
 	_road_material.metallic = 0.0
 	_road_material.metallic_specular = 0.9 if theme_id == 2 else 0.5
@@ -789,20 +792,17 @@ func apply_theme(theme_id: int) -> void:
 	var curb_a := Color(0.9, 0.94, 1.0)
 	var curb_b := Color(0.18, 0.62, 0.9)
 	if theme_id == 2:
-		curb_a = Color(0.04, 0.88, 1.0)
-		curb_b = Color(1.0, 0.1, 0.65)
+		# Realistic night: concrete and brick kerbs.
+		curb_a = Color(0.5, 0.52, 0.55)
+		curb_b = Color(0.42, 0.13, 0.11)
 	elif theme_id == 3:
 		curb_a = Color(0.86, 0.78, 0.59)
 		curb_b = Color(0.68, 0.16, 0.1)
 	_set_surface_style(_curb_a_material, curb_a, 0.75, false)
 	_set_surface_style(_curb_b_material, curb_b, 0.75, false)
 	if theme_id == 2:
-		_curb_a_material.emission_enabled = true
-		_curb_a_material.emission = curb_a
-		_curb_a_material.emission_energy_multiplier = 0.32
-		_curb_b_material.emission_enabled = true
-		_curb_b_material.emission = curb_b
-		_curb_b_material.emission_energy_multiplier = 0.32
+		_curb_a_material.emission_enabled = false
+		_curb_b_material.emission_enabled = false
 	if _terrain_material != null:
 		var terrain_tint := Color(1.0, 1.0, 1.0)
 		if theme_id == 1:
