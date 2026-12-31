@@ -84,27 +84,29 @@ func apply_theme(theme_id: int, notify: bool = true) -> void:
 			sun.rotation_degrees = Vector3(-12.0, -25.0, 0.0)
 			ground_material.albedo_color = Color(0.22, 0.32, 0.23)
 		2:
-			sky_material.sky_top_color = Color(0.018, 0.015, 0.085)
-			sky_material.sky_horizon_color = Color(0.12, 0.035, 0.22)
-			sky_material.ground_bottom_color = Color(0.018, 0.02, 0.055)
-			sky_material.ground_horizon_color = Color(0.1, 0.025, 0.16)
-			environment.ambient_light_color = Color(0.8, 0.84, 0.92)
-			environment.ambient_light_energy = 1.45
+			# Realistic night: neutral blue sky and haze, natural colour, and a
+			# softer neon glow, so the city reads as a real place and not an arcade.
+			sky_material.sky_top_color = Color(0.02, 0.03, 0.06)
+			sky_material.sky_horizon_color = Color(0.07, 0.09, 0.13)
+			sky_material.ground_bottom_color = Color(0.02, 0.025, 0.035)
+			sky_material.ground_horizon_color = Color(0.06, 0.07, 0.09)
+			environment.ambient_light_color = Color(0.72, 0.78, 0.86)
+			environment.ambient_light_energy = 1.3
 			environment.glow_enabled = true
-			environment.glow_intensity = 0.48
-			environment.glow_strength = 0.7
-			environment.glow_bloom = 0.1
-			environment.adjustment_saturation = 1.16
-			environment.adjustment_contrast = 1.1
-			# Cinematic night haze: teal depth fog like the menu reference.
+			environment.glow_intensity = 0.3
+			environment.glow_strength = 0.6
+			environment.glow_bloom = 0.05
+			environment.adjustment_saturation = 0.92
+			environment.adjustment_contrast = 1.04
+			# Cool, neutral night haze.
 			environment.fog_enabled = true
-			environment.fog_light_color = Color(0.055, 0.1, 0.19)
+			environment.fog_light_color = Color(0.07, 0.09, 0.12)
 			environment.fog_density = 0.0035
 			environment.fog_sky_affect = 0.35
-			sun.light_color = Color(0.58, 0.5, 1.0)
-			sun.light_energy = 0.7
+			sun.light_color = Color(0.7, 0.76, 0.9)
+			sun.light_energy = 0.6
 			sun.rotation_degrees = Vector3(-30.0, 15.0, 0.0)
-			ground_material.albedo_color = Color(0.045, 0.055, 0.09)
+			ground_material.albedo_color = Color(0.05, 0.055, 0.065)
 		3:
 			sky_material.sky_top_color = Color(0.25, 0.42, 0.58)
 			sky_material.sky_horizon_color = Color(0.67, 0.76, 0.78)
@@ -374,10 +376,11 @@ func _build_city() -> void:
 	lamp_material.albedo_color = Color(0.13, 0.15, 0.23)
 	var bulb_material := StandardMaterial3D.new()
 	bulb_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bulb_material.albedo_color = Color(0.3, 0.84, 1.0)
+	# Realistic night: warm streetlamp heads instead of cyan neon.
+	bulb_material.albedo_color = Color(1.0, 0.86, 0.6)
 	bulb_material.emission_enabled = true
-	bulb_material.emission = Color(0.08, 0.66, 1.0)
-	bulb_material.emission_energy_multiplier = 1.6
+	bulb_material.emission = Color(1.0, 0.84, 0.56)
+	bulb_material.emission_energy_multiplier = 1.2
 	var lamp_transforms: Array[Transform3D] = []
 	var bulb_transforms: Array[Transform3D] = []
 	var pool_transforms: Array[Transform3D] = []
@@ -413,7 +416,7 @@ func _build_city() -> void:
 	_add_multimesh("NeonLampBulbs", bulb_mesh, bulb_material, bulb_transforms)
 	var pool_mesh := PlaneMesh.new()
 	pool_mesh.size = Vector2(1.0, 1.0)
-	var pool_material := _make_neon_material(Color(0.25, 0.8, 1.0), 0.45)
+	var pool_material := _make_neon_material(Color(1.0, 0.84, 0.6), 0.35)
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1, 1, 1, 1))
 	gradient.set_color(1, Color(1, 1, 1, 0))

@@ -728,9 +728,10 @@ func _on_theme_changed(theme_id: int, _theme_name: String) -> void:
 			_set_drift_particle_color(Color(0.72, 0.78, 0.8, 0.58))
 			_set_underglow(Color(1.0, 0.5, 0.15), 0.16)
 		2:
+			# Realistic night: cool white underglow and tyre smoke, no neon tint.
 			_base_rear_grip = 1.8
-			_set_drift_particle_color(Color(0.2, 0.88, 1.0, 0.9))
-			_set_underglow(Color(0.12, 0.86, 1.0), 0.28)
+			_set_drift_particle_color(Color(0.72, 0.76, 0.8, 0.6))
+			_set_underglow(Color(0.7, 0.76, 0.84), 0.2)
 		3:
 			_base_rear_grip = 1.8
 			_set_drift_particle_color(Color(0.48, 0.34, 0.19, 0.8))
