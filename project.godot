@@ -33,3 +33,7 @@ window/stretch/aspect="expand"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[autoload]
+
+ColorGradeManager="*res://scripts/color_grade_manager.gd"
